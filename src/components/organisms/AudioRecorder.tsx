@@ -89,7 +89,7 @@ export function AudioRecorder({ disabled, onSend }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       // e.target can be the document itself (no .closest), e.g. keys pressed with nothing focused.
-      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable='true'], [role='menu']")) return;
       // Another modal on top (e.g. the voice download) owns the keyboard.
       const modals = Array.from(document.querySelectorAll('[aria-modal="true"]'));
       if (modals.some((m) => !m.contains(root.current))) return;
