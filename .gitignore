@@ -10,3 +10,5 @@ models/*
 data/*
 !data/.gitkeep
 .claude/settings.local.json
+.claude/*.local.json
+.claude/.typecheck-last
