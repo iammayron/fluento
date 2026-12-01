@@ -15,6 +15,7 @@ import { Label } from "@/components/atoms/Label";
 import { Select } from "@/components/atoms/Select";
 import { Dialog } from "@/components/molecules/Dialog";
 import { Field } from "@/components/molecules/Field";
+import { useAnalyser } from "@/hooks/useAnalyser";
 
 /** A real device; `id: ""` marks the system default (choosing it follows the OS default). */
 type Device = { id: string; label: string; isDefault: boolean };
@@ -131,35 +132,37 @@ function DevicePicker({
 /** Live input level while testing the mic (0..1). */
 function useMicLevel(active: boolean, micId: string) {
   const [level, setLevel] = useState(0);
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   useEffect(() => {
     if (!active) return;
-    let raf = 0;
     let stream: MediaStream | null = null;
     let ctx: AudioContext | null = null;
+    let live = true;
     void (async () => {
       stream = await navigator.mediaDevices.getUserMedia({ audio: micId ? { deviceId: { exact: micId } } : true }).catch(() => null);
       if (!stream) return;
+      if (!live) return stream.getTracks().forEach((t) => t.stop()); // closed before the mic opened
       ctx = new AudioContext();
       const an = ctx.createAnalyser();
       an.fftSize = 256;
       ctx.createMediaStreamSource(stream).connect(an);
-      const data = new Uint8Array(an.fftSize);
-      const tick = () => {
-        an.getByteTimeDomainData(data);
-        let peak = 0;
-        for (const v of data) peak = Math.max(peak, Math.abs(v - 128) / 128);
-        setLevel(Math.min(1, peak * 1.6));
-        raf = requestAnimationFrame(tick);
-      };
-      tick();
+      setAnalyser(an);
     })();
     return () => {
-      cancelAnimationFrame(raf);
+      live = false;
+      setAnalyser(null);
       stream?.getTracks().forEach((t) => t.stop());
       void ctx?.close();
       setLevel(0);
     };
   }, [active, micId]);
+  useAnalyser(analyser, (an) => {
+    const data = new Uint8Array(an.fftSize);
+    an.getByteTimeDomainData(data);
+    let peak = 0;
+    for (const v of data) peak = Math.max(peak, Math.abs(v - 128) / 128);
+    setLevel(Math.min(1, peak * 1.6));
+  });
   return level;
 }
 

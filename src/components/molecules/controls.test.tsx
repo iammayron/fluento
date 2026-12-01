@@ -28,6 +28,12 @@ describe("SegmentedControl", () => {
     fireEvent.keyDown(screen.getByRole("radio", { name: "PT" }), { key: "ArrowLeft" });
     expect(onChange).toHaveBeenCalledWith("en");
   });
+
+  it("keeps the first option tabbable when the value matches none", () => {
+    render(<SegmentedControl aria-label="Lang" options={[...opts]} value={"fr" as "pt"} onChange={() => {}} />);
+    expect(screen.getByRole("radio", { name: "PT" }).tabIndex).toBe(0);
+    expect(screen.getByRole("radio", { name: "EN" }).tabIndex).toBe(-1);
+  });
 });
 
 describe("TranslationToggle", () => {

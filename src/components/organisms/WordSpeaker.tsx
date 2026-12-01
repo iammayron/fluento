@@ -11,6 +11,7 @@ import { activeSession, useChat, type StudentMessage } from "@/store/chat";
 import { usePlayer } from "@/store/player";
 import { useT } from "@/i18n";
 import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Eyebrow } from "@/components/atoms/Eyebrow";
 import { Input } from "@/components/atoms/Input";
 import { Spinner } from "@/components/atoms/Spinner";
@@ -270,9 +271,9 @@ export function WordSpeaker() {
           <Button size="sm" onClick={sendFix} disabled={!fix.trim()}>
             {t("word.fixSend")}
           </Button>
-          <button onClick={() => setFix(null)} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-danger p-1.5 text-white transition hover:bg-danger-hover">
+          <IconButton variant="danger" onClick={() => setFix(null)} aria-label={t("common.cancel")} title={t("common.cancel")}>
             <X className="h-4 w-4" />
-          </button>
+          </IconButton>
         </div>
       )}
 

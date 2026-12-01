@@ -108,17 +108,12 @@ export function ContextNote({
             {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </button>
         )}
-        <button
-          onClick={send}
-          disabled={recording || (!text.trim() && !audio)}
-          aria-label={t("context.recheck")}
-          className="rounded-lg bg-accent p-2 text-white transition hover:bg-accent-hover disabled:opacity-50"
-        >
+        <IconButton variant="primary" size="md" onClick={send} disabled={recording || (!text.trim() && !audio)} aria-label={t("context.recheck")}>
           <Send className="h-4 w-4" />
-        </button>
-        <button onClick={cancel} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-danger p-2 text-white transition hover:bg-danger-hover">
+        </IconButton>
+        <IconButton variant="danger" size="md" onClick={cancel} aria-label={t("common.cancel")} title={t("common.cancel")}>
           <X className="h-4 w-4" />
-        </button>
+        </IconButton>
       </div>
       {err && <p className="mt-1.5 text-2xs text-error">{err}</p>}
     </div>

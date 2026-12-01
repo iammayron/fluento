@@ -2,7 +2,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-/** One-of-N picker (radiogroup). Arrow keys move the selection; only the selected option is in the tab order. */
+/** One-of-N picker (radiogroup). Arrow keys move the selection; only the selected option (or the first, when none is) is in the tab order. */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -25,9 +25,11 @@ export function SegmentedControl<T extends string>({
     e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[i]?.focus();
   };
 
+  const tabbable = Math.max(0, options.findIndex((o) => o.value === value));
+
   return (
     <div role="radiogroup" aria-label={label} onKeyDown={onKey} className={cn("flex gap-1 rounded-lg border border-line bg-surface p-1", className)}>
-      {options.map((o) => {
+      {options.map((o, i) => {
         const on = o.value === value;
         return (
           <button
@@ -35,7 +37,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={on}
-            tabIndex={on ? 0 : -1}
+            tabIndex={i === tabbable ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cn(
               "inline-flex flex-1 items-center justify-center gap-1 rounded-md px-2.5 py-1.5 text-2xs font-medium transition",
