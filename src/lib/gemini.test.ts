@@ -51,9 +51,23 @@ describe("generate", () => {
     expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["primary", "backup"]);
   });
 
-  it("does not fall back on a request error (400): that is our bug", async () => {
-    generateContent.mockRejectedValueOnce(apiError(400));
-    await expect(generate({ contents: "hi" })).rejects.toMatchObject({ status: 400 });
+  it("falls back on a 400 (a setting one model rejects) without cooling that model down", async () => {
+    generateContent.mockRejectedValueOnce(apiError(400)).mockResolvedValue({ text: "ok" });
+    expect(await generate({ contents: "1" })).toEqual({ text: "ok" });
+    await generate({ contents: "2" });
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["primary", "backup", "primary"]);
+  });
+
+  it("rethrows the 400 when every model rejects the request: our bug, not 'AI unavailable'", async () => {
+    generateContent.mockRejectedValueOnce(apiError(400)).mockRejectedValueOnce(apiError(400));
+    const err = await generate({ contents: "hi" }).catch((e) => e);
+    expect(err).not.toBeInstanceOf(AiUnavailableError);
+    expect(err).toMatchObject({ status: 400 });
+  });
+
+  it("does not fall back on other errors (e.g. 401 bad key)", async () => {
+    generateContent.mockRejectedValueOnce(apiError(401));
+    await expect(generate({ contents: "hi" })).rejects.toMatchObject({ status: 401 });
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
 

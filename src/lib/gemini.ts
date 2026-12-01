@@ -29,13 +29,14 @@ export function geminiModels(env: Record<string, string | undefined> = process.e
 }
 
 /**
- * Fast setting for the quick calls, accepted by every model in the chain. A 400 never falls back, so check each model
+ * Fast setting for the quick calls, accepted by every model in the chain. A 400 falls back to the next model (slower), so check each model
  * before changing this: lite rejects `thinkingBudget: 0`, 3.7/3.8 Flash reject `MINIMAL` (both checked 2026-12-01).
  */
 const QUICK_THINKING = { thinkingLevel: ThinkingLevel.LOW };
 
-/** Overloaded (503), rate-limited (429) or retired (404): worth trying the next model. Anything else is our bug. */
-const tryNextModel = (e: unknown) => [503, 429, 404].includes((e as { status?: number }).status ?? 0);
+const statusOf = (e: unknown) => (e as { status?: number }).status ?? 0;
+/** Overloaded (503), rate-limited (429) or retired (404): the model is down for every call, so it also cools down. */
+const isModelDown = (e: unknown) => [503, 429, 404].includes(statusOf(e));
 
 /** Every model in the chain is overloaded, rate-limited or retired: the AI is down, not the request. Routes answer 503 "ai.unavailable". */
 export class AiUnavailableError extends Error {
@@ -50,21 +51,33 @@ export class AiUnavailableError extends Error {
 const coolingUntil = new Map<string, number>();
 const COOLDOWN_MS = 60_000;
 
-/** generateContent over the model chain: moves to the next model only when one is overloaded, rate-limited or retired. */
+/**
+ * generateContent over the model chain. Moves to the next model when one is down (503/429/404) or rejects this call (400,
+ * e.g. a thinking setting it doesn't support). Every model rejecting it is our bug: that 400 is rethrown, not "AI down".
+ */
 export async function generate(params: Omit<GenerateContentParameters, "model">) {
   const all = geminiModels();
   const ready = all.filter((m) => (coolingUntil.get(m) ?? 0) <= Date.now());
   const models = ready.length ? ready : all; // everything cooling: try them all rather than fail without asking
+  let rejected: unknown;
+  let down: unknown;
   for (let i = 0; ; i++) {
     try {
       const res = await getClient().models.generateContent({ ...params, model: models[i] });
       coolingUntil.delete(models[i]);
       return res;
     } catch (e) {
-      if (!tryNextModel(e)) throw e;
-      coolingUntil.set(models[i], Date.now() + COOLDOWN_MS);
-      if (i === models.length - 1) throw new AiUnavailableError(`No Gemini model available (${models.join(", ")})`, { cause: e });
-      console.warn(`[gemini] ${models[i]} unavailable (${(e as { status?: number }).status}), trying ${models[i + 1]}`);
+      if (isModelDown(e)) {
+        down = e;
+        coolingUntil.set(models[i], Date.now() + COOLDOWN_MS);
+      } else if (statusOf(e) === 400) {
+        rejected ??= e; // specific to this call, so no cooldown
+      } else throw e;
+      if (i === models.length - 1) {
+        if (down === undefined) throw rejected;
+        throw new AiUnavailableError(`No Gemini model available (${models.join(", ")})`, { cause: down });
+      }
+      console.warn(`[gemini] ${models[i]} failed (${statusOf(e)}), trying ${models[i + 1]}`);
     }
   }
 }
