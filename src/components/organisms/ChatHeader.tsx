@@ -1,10 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Gauge, Menu } from "lucide-react";
+import { useDismiss } from "@/hooks/useDismiss";
 import { useChat, useTeacher } from "@/store/chat";
 import { useT } from "@/i18n";
 import { Avatar } from "@/components/atoms/Avatar";
+import { Card } from "@/components/atoms/Card";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Toggle } from "@/components/atoms/Toggle";
+import { SegmentedControl } from "@/components/molecules/SegmentedControl";
 
 export function ChatHeader() {
   const { activeTeacher, autoPlay, setAutoPlay, showTranslations, setShowTranslations, setSidebarOpen } = useChat();
@@ -13,13 +17,13 @@ export function ChatHeader() {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
       <div className="flex items-center gap-3">
-        <button className="text-zinc-400 md:hidden" onClick={() => setSidebarOpen(true)} aria-label={tr("header.openMenu")}>
+        <IconButton className="md:hidden" onClick={() => setSidebarOpen(true)} aria-label={tr("header.openMenu")}>
           <Menu className="h-5 w-5" />
-        </button>
+        </IconButton>
         <Avatar teacher={t} size={28} />
         <div className="leading-tight">
           <div className="text-sm font-medium">{t.name}</div>
-          <div className="text-[11px] text-zinc-500">{t.city}, {t.country}</div>
+          <div className="text-2xs text-fg-faint">{t.city}, {t.country}</div>
         </div>
       </div>
       <div className="flex items-center gap-4">
@@ -31,7 +35,7 @@ export function ChatHeader() {
   );
 }
 
-const QUICK = [1, 1.25, 1.5, 1.75, 2];
+const QUICK = [1, 1.25, 1.5, 1.75, 2].map((r) => ({ value: String(r), label: `${r}×` }));
 const fmt = (r: number) => `${Number(r.toFixed(2))}×`;
 
 /** Teacher voice speed: a button showing the current speed, opening a slider (0.25x-2x) with quick picks. Applies instantly, pitch kept. */
@@ -42,17 +46,7 @@ function SpeedControl() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+  useDismiss(ref, useCallback(() => setOpen(false), []), { enabled: open });
 
   return (
     <div ref={ref} className="relative">
@@ -60,18 +54,18 @@ function SpeedControl() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label={t("header.speedAria", { rate: fmt(rate) })}
-        className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium tabular-nums transition ${
-          open ? "border-indigo-500 text-white" : "border-line text-zinc-300 hover:text-white"
+        className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-2xs font-medium tabular-nums transition ${
+          open ? "border-accent text-fg" : "border-line text-fg-muted hover:text-fg"
         }`}
       >
-        <Gauge className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
+        <Gauge className="h-3.5 w-3.5 text-fg-subtle" aria-hidden />
         {fmt(rate)}
       </button>
       {open && (
-        <div className="absolute right-0 top-9 z-30 w-64 rounded-xl border border-line bg-elevated p-3 shadow-2xl shadow-black/60">
+        <Card className="absolute right-0 top-9 z-30 w-64 p-3 shadow-2xl shadow-black/60">
           <div className="mb-2 flex items-center justify-between text-xs">
-            <span className="text-zinc-400">{t("header.speed")}</span>
-            <span className="font-semibold tabular-nums text-white">{fmt(rate)}</span>
+            <span className="text-fg-subtle">{t("header.speed")}</span>
+            <span className="font-semibold tabular-nums text-fg">{fmt(rate)}</span>
           </div>
           <input
             type="range"
@@ -81,25 +75,20 @@ function SpeedControl() {
             value={rate}
             onChange={(e) => setRate(Number(e.target.value))}
             aria-label={t("header.speed")}
-            className="w-full accent-indigo-500"
+            className="w-full accent-accent"
           />
-          <div className="mt-1 flex justify-between text-[10px] tabular-nums text-zinc-600">
+          <div className="mt-1 flex justify-between text-3xs tabular-nums text-fg-faint">
             <span>0.25×</span>
             <span>2×</span>
           </div>
-          <div className="mt-2 grid grid-cols-5 gap-1">
-            {QUICK.map((r) => (
-              <button
-                key={r}
-                onClick={() => setRate(r)}
-                aria-pressed={rate === r}
-                className={`rounded-md py-1 text-[11px] font-medium tabular-nums transition ${rate === r ? "bg-accent text-white" : "bg-white/5 text-zinc-300 hover:bg-white/10"}`}
-              >
-                {fmt(r)}
-              </button>
-            ))}
-          </div>
-        </div>
+          <SegmentedControl
+            aria-label={t("header.speed")}
+            options={QUICK}
+            value={String(rate)}
+            onChange={(r) => setRate(Number(r))}
+            className="mt-2 tabular-nums"
+          />
+        </Card>
       )}
     </div>
   );

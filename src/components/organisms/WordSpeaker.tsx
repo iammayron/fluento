@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Pencil, Volume2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Pencil, Volume2, X } from "lucide-react";
+import { postJson } from "@/lib/apiClient";
 import { myVoiceClip } from "@/lib/myVoice";
 import { getTtsSource } from "@/lib/ttsClient";
 import { recheckTurn } from "@/lib/turn";
@@ -9,10 +10,15 @@ import type { WordInfo } from "@/lib/types";
 import { activeSession, useChat, type StudentMessage } from "@/store/chat";
 import { usePlayer } from "@/store/player";
 import { useT } from "@/i18n";
+import { Button } from "@/components/atoms/Button";
+import { Eyebrow } from "@/components/atoms/Eyebrow";
+import { Input } from "@/components/atoms/Input";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Popover } from "@/components/molecules/Popover";
 
 type Card = {
   /** Anchor: the clicked word or selection, in viewport coordinates. */
-  rect: { left: number; top: number; bottom: number; width: number };
+  rect: DOMRect;
   text: string;
   /** The words it covers: highlighted while the card is open. */
   range: Range;
@@ -28,6 +34,7 @@ type Card = {
 };
 
 const W = 340;
+const pill = "inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-fg transition hover:bg-white/10";
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** Per page session: the same word in the same sentence opens instantly the second time. */
@@ -36,14 +43,7 @@ function fetchInfo(text: string, sentence: string): Promise<WordInfo> {
   const key = `${text.toLowerCase()}|${sentence}`;
   let p = infoCache.get(key);
   if (!p) {
-    p = fetch("/api/word-info", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, sentence, level: useChat.getState().level }),
-    }).then(async (r) => {
-      if (!r.ok) throw new Error();
-      return r.json();
-    });
+    p = postJson<WordInfo>("/api/word-info", { text, sentence, level: useChat.getState().level }, "word.failed");
     p.catch(() => infoCache.delete(key)); // let a failure be retried
     infoCache.set(key, p);
   }
@@ -94,7 +94,7 @@ export function WordSpeaker() {
       const teacherId = box.dataset.speakTeacher!;
       const student = !!box.dataset.speakMsg;
       setCard({
-        rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width },
+        rect: r,
         text,
         range,
         sentence: sentenceOf(box, text),
@@ -182,7 +182,10 @@ export function WordSpeaker() {
     };
   }, [card]);
 
-  if (!card) return null;
+  // A fresh rect re-places the card when its content (and so its height) changes.
+  const anchor = useMemo(() => card && DOMRect.fromRect(card.rect), [card, info, failed, fix === null]);
+
+  if (!card || !anchor) return null;
 
   const myVoice = () => {
     const m = card.mine;
@@ -208,18 +211,13 @@ export function WordSpeaker() {
     setCard(null);
   };
 
-  // Above the word when there's room, otherwise below; always inside the viewport.
-  const left = Math.min(Math.max(16, card.rect.left + card.rect.width / 2 - W / 2), window.innerWidth - W - 16);
-  const above = card.rect.top > window.innerHeight / 2;
-  const style = above ? { left, bottom: window.innerHeight - card.rect.top + 8 } : { left, top: card.rect.bottom + 8 };
-
   const Chips = ({ label, items }: { label: string; items: string[] }) =>
     items.length ? (
       <div>
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{label}</p>
+        <Eyebrow className="mb-1">{label}</Eyebrow>
         <div className="flex flex-wrap gap-1">
           {items.map((w) => (
-            <button key={w} onClick={() => say(card.teacherId, w)} title={t("play.listen")} className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-zinc-200 transition hover:bg-white/10">
+            <button key={w} onClick={() => say(card.teacherId, w)} title={t("play.listen")} className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-fg transition hover:bg-white/10">
               {w}
             </button>
           ))}
@@ -228,31 +226,25 @@ export function WordSpeaker() {
     ) : null;
 
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-label={t("word.details", { text: card.text })}
-      style={{ ...style, width: W }}
-      className="fixed z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-elevated p-4 shadow-2xl shadow-black/60"
-    >
+    <Popover ref={ref} anchor={anchor} width={W} aria-label={t("word.details", { text: card.text })} className="max-h-[70vh] overflow-y-auto">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="break-words text-base font-semibold text-white">{card.text}</p>
-          {info?.part_of_speech_pt && <p className="text-[11px] text-zinc-500">{info.part_of_speech_pt}</p>}
+          <p className="break-words text-base font-semibold text-fg">{card.text}</p>
+          {info?.part_of_speech_pt && <p className="text-2xs text-fg-faint">{info.part_of_speech_pt}</p>}
         </div>
       </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <button onClick={() => say(card.teacherId, card.text)} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-zinc-100 transition hover:bg-white/10">
+        <button onClick={() => say(card.teacherId, card.text)} className={pill}>
           <Volume2 className="h-3.5 w-3.5" /> {card.student ? t("sidebar.voice") : t("play.listen")}
         </button>
         {card.mine && (
-          <button onClick={myVoice} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-zinc-100 transition hover:bg-white/10">
+          <button onClick={myVoice} className={pill}>
             <Mic className="h-3.5 w-3.5" /> {t("student.myVoice")}
           </button>
         )}
         {canFix && fix === null && (
-          <button onClick={() => setFix(card.text)} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-zinc-100 transition hover:bg-white/10">
+          <button onClick={() => setFix(card.text)} className={pill}>
             <Pencil className="h-3.5 w-3.5" /> {t("word.fix")}
           </button>
         )}
@@ -260,7 +252,7 @@ export function WordSpeaker() {
 
       {fix !== null && (
         <div className="mt-2 flex items-center gap-1.5">
-          <input
+          <Input
             autoFocus
             onFocus={(e) => e.currentTarget.select()}
             value={fix}
@@ -273,12 +265,12 @@ export function WordSpeaker() {
               }
             }}
             placeholder={t("word.fixPlaceholder")}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-indigo-500"
+            className="min-w-0 flex-1"
           />
-          <button onClick={sendFix} disabled={!fix.trim()} className="rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-30">
+          <Button size="sm" onClick={sendFix} disabled={!fix.trim()}>
             {t("word.fixSend")}
-          </button>
-          <button onClick={() => setFix(null)} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-rose-600 p-1.5 text-white transition hover:bg-rose-500">
+          </Button>
+          <button onClick={() => setFix(null)} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-danger p-1.5 text-white transition hover:bg-danger-hover">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -286,26 +278,26 @@ export function WordSpeaker() {
 
       <div className="mt-3 space-y-3 border-t border-line pt-3 text-sm">
         {!info && !failed && (
-          <p className="flex items-center gap-2 text-xs text-zinc-500">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("word.loading")}
+          <p className="flex items-center gap-2 text-xs text-fg-faint">
+            <Spinner /> {t("word.loading")}
           </p>
         )}
-        {failed && <p className="text-xs text-rose-300">{t("word.failed")}</p>}
+        {failed && <p className="text-xs text-error">{t("word.failed")}</p>}
         {info && (
           <>
-            {info.meaning_pt && <p className="leading-relaxed text-zinc-200">{info.meaning_pt}</p>}
+            {info.meaning_pt && <p className="leading-relaxed text-fg">{info.meaning_pt}</p>}
             <Chips label={t("word.synonyms")} items={info.synonyms} />
             <Chips label={t("word.antonyms")} items={info.antonyms} />
             {info.alternatives.length > 0 && (
               <div>
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{t("word.alternatives")}</p>
+                <Eyebrow className="mb-1">{t("word.alternatives")}</Eyebrow>
                 <ul className="space-y-1.5">
                   {info.alternatives.map((a) => (
                     <li key={a.text} className="text-xs">
-                      <button onClick={() => say(card.teacherId, a.text)} className="font-medium text-indigo-200 hover:underline">
+                      <button onClick={() => say(card.teacherId, a.text)} className="font-medium text-accent-fg hover:underline">
                         {a.text}
                       </button>
-                      {a.note_pt && <span className="text-zinc-400"> · {a.note_pt}</span>}
+                      {a.note_pt && <span className="text-fg-subtle"> · {a.note_pt}</span>}
                     </li>
                   ))}
                 </ul>
@@ -313,8 +305,8 @@ export function WordSpeaker() {
             )}
             {info.example_en && (
               <div>
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{t("word.example")}</p>
-                <button onClick={() => say(card.teacherId, info.example_en)} className="text-left text-xs italic text-zinc-300 hover:text-white">
+                <Eyebrow className="mb-1">{t("word.example")}</Eyebrow>
+                <button onClick={() => say(card.teacherId, info.example_en)} className="text-left text-xs italic text-fg-muted hover:text-fg">
                   “{info.example_en}”
                 </button>
               </div>
@@ -322,6 +314,6 @@ export function WordSpeaker() {
           </>
         )}
       </div>
-    </div>
+    </Popover>
   );
 }

@@ -1,11 +1,13 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Mic, MessageSquarePlus, Send, Square, Trash2, X } from "lucide-react";
 import type { TeacherId } from "@/config/teachers";
-import { VoiceRecorder } from "@/lib/recorder";
+import { useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { recheckTurn } from "@/lib/turn";
 import { usePlayer } from "@/store/player";
 import { useT } from "@/i18n";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Input } from "@/components/atoms/Input";
 
 /** "Adicionar contexto": type or record a note (e.g. "a three é E3") and re-check this turn with it. */
 export function ContextNote({
@@ -27,28 +29,22 @@ export function ContextNote({
   };
   const [text, setText] = useState("");
   const [audio, setAudio] = useState<Blob | null>(null);
-  const [recording, setRecording] = useState(false);
   const [err, setErr] = useState("");
-  const rec = useRef<VoiceRecorder | null>(null);
+  const voice = useVoiceRecorder();
+  const recording = voice.recording;
 
   const toggleRecord = async () => {
     setErr("");
-    if (recording) {
-      const r = rec.current;
-      rec.current = null;
-      setRecording(false);
-      if (r) setAudio((await r.stop()).blob);
+    if (!recording) {
+      const e = await voice.start();
+      if (e) setErr(t(e));
       return;
     }
-    if (!VoiceRecorder.supported()) return setErr(t("rec.unsupported"));
-    usePlayer.getState().stop();
     try {
-      const r = new VoiceRecorder();
-      await r.start();
-      rec.current = r;
-      setRecording(true);
+      const r = await voice.stop();
+      if (r) setAudio(r.blob);
     } catch {
-      setErr(t("rec.micDenied"));
+      setErr(t("rec.finishFailed"));
     }
   };
 
@@ -65,9 +61,7 @@ export function ContextNote({
   };
   /** Close without re-checking: drop the note and stop a voice note that is still recording. */
   const cancel = () => {
-    rec.current?.cancel();
-    rec.current = null;
-    setRecording(false);
+    voice.cancel();
     reset();
   };
 
@@ -79,7 +73,7 @@ export function ContextNote({
           setOpen(true);
         }}
         disabled={disabled}
-        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 disabled:opacity-40"
+        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-fg-subtle transition hover:bg-white/5 hover:text-fg disabled:opacity-50"
       >
         <MessageSquarePlus className="h-3.5 w-3.5" /> {t("context.add")}
       </button>
@@ -88,11 +82,9 @@ export function ContextNote({
 
   return (
     <div className="mt-3 w-full rounded-xl border border-line bg-surface p-2.5">
-      <p className="mb-2 text-[11px] text-zinc-500">
-        {t("context.hint")}
-      </p>
+      <p className="mb-2 text-2xs text-fg-faint">{t("context.hint")}</p>
       <div className="flex items-center gap-2">
-        <input
+        <Input
           autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -101,17 +93,17 @@ export function ContextNote({
             if (e.key === "Escape") cancel();
           }}
           placeholder={audio ? t("context.voiceRecorded") : t("context.placeholder")}
-          className="min-w-0 flex-1 rounded-lg border border-line bg-elevated px-3 py-2 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-indigo-500"
+          className="min-w-0 flex-1"
         />
         {audio && !recording ? (
-          <button onClick={() => setAudio(null)} aria-label={t("context.deleteVoice")} className="rounded-lg p-2 text-zinc-400 hover:bg-white/5">
+          <IconButton size="md" onClick={() => setAudio(null)} aria-label={t("context.deleteVoice")}>
             <Trash2 className="h-4 w-4" />
-          </button>
+          </IconButton>
         ) : (
           <button
             onClick={toggleRecord}
             aria-label={recording ? t("context.stopRecording") : t("context.recordVoice")}
-            className={`rounded-lg p-2 transition ${recording ? "animate-pulse bg-rose-500/20 text-rose-300" : "text-zinc-400 hover:bg-white/5"}`}
+            className={`rounded-lg p-2 transition ${recording ? "animate-pulse bg-error/20 text-error" : "text-fg-subtle hover:bg-white/5 hover:text-fg"}`}
           >
             {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </button>
@@ -120,15 +112,15 @@ export function ContextNote({
           onClick={send}
           disabled={recording || (!text.trim() && !audio)}
           aria-label={t("context.recheck")}
-          className="rounded-lg bg-accent p-2 text-white transition disabled:opacity-30"
+          className="rounded-lg bg-accent p-2 text-white transition hover:bg-accent-hover disabled:opacity-50"
         >
           <Send className="h-4 w-4" />
         </button>
-        <button onClick={cancel} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-rose-600 p-2 text-white transition hover:bg-rose-500">
+        <button onClick={cancel} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-danger p-2 text-white transition hover:bg-danger-hover">
           <X className="h-4 w-4" />
         </button>
       </div>
-      {err && <p className="mt-1.5 text-[11px] text-rose-300">{err}</p>}
+      {err && <p className="mt-1.5 text-2xs text-error">{err}</p>}
     </div>
   );
 }
