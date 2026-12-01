@@ -1,5 +1,6 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { markWords } from "@/lib/wordHighlight";
 import { usePlayer } from "@/store/player";
 
 /** Estimated per-word timing: weight by length, with a bit extra after punctuation. */
@@ -16,18 +17,27 @@ export function Karaoke({ text, audioId, className = "" }: { text: string; audio
     let acc = 0;
     return w.map((x) => (acc += x) / total);
   }, [words]);
+  const activeIdx = progress < 0 ? -1 : cum.findIndex((c) => progress < c);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  // Only the playing Karaoke touches the "active" slot, so idle ones never clear it.
+  useEffect(() => {
+    const el = activeIdx >= 0 ? ref.current?.querySelectorAll("[data-word]")[activeIdx] : null;
+    if (!el) return;
+    markWords("active", el);
+    return () => markWords("active", null);
+  }, [activeIdx]);
 
   return (
-    <span className={className}>
+    <span ref={ref} className={className}>
       {words.map((w, i) => {
-        const start = i === 0 ? 0 : cum[i - 1];
-        const active = progress >= 0 && progress >= start && progress < cum[i];
+        const active = i === activeIdx;
         const done = progress >= 0 && progress >= cum[i];
         return (
           <span key={i}>
             <span
               data-word
-              className={`word ${active ? "bg-indigo-500/35 text-white" : done ? "text-zinc-300" : ""}`}
+              className={`cursor-pointer ${active ? "text-white" : done ? "text-zinc-300" : ""}`}
             >
               {w}
             </span>

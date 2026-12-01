@@ -57,7 +57,7 @@ const schema: Schema = {
 };
 
 function systemPrompt(lang: AssistantLang) {
-  return `You help a Brazilian user create or edit an AI English teacher persona for "Fala AI", a voice app where Brazilians practise English by talking with teachers.
+  return `You help a Brazilian user create or edit an AI English teacher persona for "Fluento", a voice app where Brazilians practise English by talking with teachers.
 
 # Language
 Write "reply" ONLY in ${lang === "pt" ? "Brazilian Portuguese (use 'você')" : "simple, friendly English"}. The user may answer in Portuguese or English; understand both.

@@ -1,7 +1,7 @@
 "use client";
 
 /** IndexedDB blob store with an in-memory fallback (private mode / blocked IDB). */
-const DB = "fala-ai-audio";
+const DB = "fala-ai-audio"; // old prefix kept on purpose: renaming would lose saved recordings and voices
 const STORE = "blobs";
 const memory = new Map<string, Blob>();
 const urls = new Map<string, string>();

@@ -44,6 +44,7 @@ You receive the student's audio. LISTEN to it (do not guess): evaluate both the 
 1. raw_transcript: exactly the words the student actually said, errors included, with natural punctuation. No fixing. If the audio is silent or unintelligible, use "".
 1b. word_timings: one entry per word of raw_transcript, in the same order (split raw_transcript on spaces; keep the punctuation attached to the word), with start and end in seconds from the beginning of the audio. Listen carefully and be as precise as you can: the student uses these to replay their own words. [] if raw_transcript is "".
 2. corrected_full_sentence: the most natural English version of what they meant, using the MINIMUM edits needed. Keep their meaning, vocabulary and voice. Do not rewrite sentences that are already acceptable. Casual contractions and fillers are fine.
+2b. portuguese_translation: a natural Brazilian Portuguese translation of corrected_full_sentence. If the student spoke Portuguese, repeat what they said.
 3. diff_segments: an ordered list that covers the WHOLE utterance.
    - Concatenating (with single spaces) the "original" of every segment must reproduce raw_transcript, and concatenating the "corrected" of changed segments plus the "original" of unchanged segments must reproduce corrected_full_sentence.
    - "unchanged": correct words. original = those words (several consecutive words may share one segment), corrected = "", error_category = "Nenhum", explanation_pt = "".

@@ -26,6 +26,8 @@ export interface StudentMessage {
   liveTranscript?: string;
   rawTranscript?: string;
   correctedSentence?: string;
+  /** pt-BR translation of correctedSentence (shown with the translations toggle). */
+  translation?: string;
   segments?: DiffSegment[];
   /** When each word of rawTranscript was said in the recording ("Minha voz" replay). */
   words?: WordTiming[];
@@ -72,7 +74,6 @@ interface ChatState {
   setPlaybackRate: (r: number) => void;
   showTranslations: boolean;
   ttsProvider: TtsProvider;
-  cloudAvailable: boolean;
   kokoro: KokoroStatus | null; // null until the first server check
   voiceDialogHidden: boolean;
   sidebarOpen: boolean;
@@ -89,7 +90,6 @@ interface ChatState {
   setAutoPlay: (v: boolean) => void;
   setShowTranslations: (v: boolean) => void;
   setTtsProvider: (p: TtsProvider) => void;
-  setCloudAvailable: (v: boolean) => void;
   setKokoro: (v: KokoroStatus) => void;
   setVoiceDialogHidden: (v: boolean) => void;
   setSidebarOpen: (v: boolean) => void;
@@ -119,7 +119,6 @@ export const useChat = create<ChatState>()(
       setPlaybackRate: (r) => set({ playbackRate: Math.min(2, Math.max(0.25, Math.round(r * 100) / 100)) }),
       showTranslations: false,
       ttsProvider: "kokoro",
-      cloudAvailable: false,
       kokoro: null,
       voiceDialogHidden: false,
       sidebarOpen: false,
@@ -151,7 +150,6 @@ export const useChat = create<ChatState>()(
       setAutoPlay: (autoPlay) => set({ autoPlay }),
       setShowTranslations: (showTranslations) => set({ showTranslations }),
       setTtsProvider: (ttsProvider) => set({ ttsProvider }),
-      setCloudAvailable: (cloudAvailable) => set({ cloudAvailable }),
       setKokoro: (kokoro) => set({ kokoro }),
       setVoiceDialogHidden: (voiceDialogHidden) => set({ voiceDialogHidden }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
@@ -167,7 +165,7 @@ export const useChat = create<ChatState>()(
         })),
     }),
     {
-      name: "fala-ai-settings",
+      name: "fala-ai-settings", // old prefix kept on purpose: renaming would wipe saved settings and history
       skipHydration: true, // rehydrated right below, in the browser only (the server has no localStorage)
       partialize: (s) => ({
         activeTeacher: s.activeTeacher,

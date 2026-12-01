@@ -32,6 +32,8 @@ export interface WordTiming {
 export interface Evaluation {
   raw_transcript: string;
   corrected_full_sentence: string;
+  /** pt-BR translation of corrected_full_sentence. */
+  portuguese_translation: string;
   diff_segments: DiffSegment[];
   teacher_reply: TeacherReply;
   /** One per word of raw_transcript (split on spaces), in order. May be empty. */
@@ -68,8 +70,8 @@ export interface KokoroStatus {
  * "reply" (transcript + teacher's answer, fast) and "evaluation" (corrections), or "error".
  */
 export type TurnEvent =
-  | { type: "reply"; raw_transcript: string; english_text: string; portuguese_translation: string; audio?: TtsPayload }
-  | { type: "evaluation"; evaluation: Evaluation; audio?: TtsPayload }
+  | { type: "reply"; raw_transcript: string; english_text: string; portuguese_translation: string }
+  | { type: "evaluation"; evaluation: Evaluation }
   | { type: "error"; part: "reply" | "evaluation"; error: string };
 
 /** What the click-a-word card shows (all explanations in pt-BR, words and examples in English). */

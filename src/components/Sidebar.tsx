@@ -43,7 +43,7 @@ export function Sidebar() {
         }`}
       >
         <div className="flex items-center justify-between px-4 py-4">
-          <span className="text-sm font-semibold tracking-tight">Fala AI</span>
+          <span className="text-sm font-semibold tracking-tight">Fluento</span>
           <button className="md:hidden text-zinc-400" onClick={() => setSidebarOpen(false)} aria-label={t("sidebar.closeMenu")}>
             <X className="h-5 w-5" />
           </button>

@@ -4,7 +4,7 @@ import { AppLanguage } from "@/components/AppLanguage";
 import { StopAudioOnNavigate } from "@/components/StopAudioOnNavigate";
 
 export const metadata: Metadata = {
-  title: "Fala AI — Inglês por voz",
+  title: "Fluento — Inglês por voz",
   description: "Converse em inglês com professores de IA e veja suas correções, palavra por palavra.",
 };
 export const viewport: Viewport = { themeColor: "#09090B", width: "device-width", initialScale: 1 };

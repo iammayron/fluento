@@ -8,8 +8,5 @@ body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", 
 ::selection { background: rgba(99, 102, 241, 0.35); }
 * { scrollbar-width: thin; scrollbar-color: #27272A transparent; }
 
-/* One look for a word: hovered, playing (karaoke) or picked for the word card. */
-@layer components {
-  .word { @apply -mx-0.5 cursor-pointer rounded px-0.5 transition-colors duration-150; }
-  .word:hover, .word[data-picked] { background: rgba(99, 102, 241, 0.35); }
-}
+/* Hovered, picked and playing words: painted by src/lib/wordHighlight.ts with the same look as ::selection. */
+::highlight(word) { background-color: rgba(99, 102, 241, 0.35); }

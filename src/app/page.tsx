@@ -22,12 +22,8 @@ export default function Home() {
   useEffect(() => {
     const kokoroReady = initKokoro(); // checks the server right away; opens the download dialog if the model isn't on disk
     void (async () => {
-      const [cloud] = await Promise.all([
-        fetch("/api/config").then((r) => r.json()).then((j) => !!j.cloudTts).catch(() => false),
-        loadTeachers(),
-      ]);
+      await loadTeachers();
       const st = useChat.getState();
-      st.setCloudAvailable(cloud);
       // Kokoro only for now: Cloud is "coming soon" (also migrates the old "browser" provider).
       if (st.ttsProvider !== "kokoro") st.setTtsProvider("kokoro");
       // The saved teacher may have been deleted.

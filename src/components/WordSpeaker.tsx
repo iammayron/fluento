@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Volume2 } from "lucide-react";
 import { myVoiceClip } from "@/lib/myVoice";
 import { getTtsSource } from "@/lib/ttsClient";
+import { markWords } from "@/lib/wordHighlight";
 import type { WordInfo } from "@/lib/types";
 import { activeSession, useChat, type StudentMessage } from "@/store/chat";
 import { usePlayer } from "@/store/player";
@@ -12,8 +13,8 @@ type Card = {
   /** Anchor: the clicked word or selection, in viewport coordinates. */
   rect: { left: number; top: number; bottom: number; width: number };
   text: string;
-  /** The word elements it covers: highlighted (data-picked) while the card is open. */
-  els: HTMLElement[];
+  /** The words it covers: highlighted while the card is open. */
+  range: Range;
   /** The sentence it came from: meanings and alternatives depend on context. */
   sentence: string;
   teacherId: string;
@@ -79,9 +80,10 @@ export function WordSpeaker() {
       const idx = els.map((el) => Number(el.dataset.w)).filter((n) => Number.isInteger(n));
       return idx.length ? { i0: Math.min(...idx), i1: Math.max(...idx) } : null;
     };
-    const open = (box: HTMLElement, text: string, r: DOMRect, els: HTMLElement[]) => {
+    const open = (box: HTMLElement, text: string, range: Range, els: HTMLElement[]) => {
       // The word highlight replaces the native selection, so a click and a drag look the same.
       window.getSelection()?.removeAllRanges();
+      const r = range.getBoundingClientRect();
       const sw = studentWords(box);
       const span = indexRange(els.filter((el) => el.dataset.w !== undefined));
       const teacherId = box.dataset.speakTeacher!;
@@ -89,7 +91,7 @@ export function WordSpeaker() {
       setCard({
         rect: { left: r.left, top: r.top, bottom: r.bottom, width: r.width },
         text,
-        els,
+        range,
         sentence: sentenceOf(box, text),
         teacherId,
         student,
@@ -115,7 +117,7 @@ export function WordSpeaker() {
             snapped.setStartBefore(touched[0]);
             snapped.setEndAfter(touched[touched.length - 1]);
             const text = clean(touched.map((el) => el.textContent ?? "").join(" ")).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, "");
-            if (text) return open(box, text, snapped.getBoundingClientRect(), touched);
+            if (text) return open(box, text, snapped, touched);
           }
         }
         const word = target.closest<HTMLElement>("[data-word]");
@@ -124,16 +126,28 @@ export function WordSpeaker() {
         if (!word || !box || target.closest("button, [data-diff-seg]")) return setCard(null);
         const text = clean(word.textContent ?? "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}']+$/gu, "");
         if (!text) return setCard(null);
-        open(box, text, word.getBoundingClientRect(), [word]);
+        const range = document.createRange();
+        range.selectNodeContents(word);
+        open(box, text, range, [word]);
       }, 0);
     };
+    // Hover paints like a selection; not while dragging, where the native selection already shows.
+    const onOver = (e: PointerEvent) => {
+      const word = e.buttons ? null : (e.target as HTMLElement).closest?.<HTMLElement>("[data-speak] [data-word]");
+      markWords("hover", word && !word.closest("[data-diff-seg]") ? word : null);
+    };
+    const onDown = () => markWords("hover", null);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setCard(null);
     const onScroll = (e: Event) => !ref.current?.contains(e.target as Node) && setCard(null);
     document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll, true);
     };
@@ -141,8 +155,9 @@ export function WordSpeaker() {
 
   // Keep the picked words highlighted while their card is open.
   useEffect(() => {
-    card?.els.forEach((el) => el.setAttribute("data-picked", ""));
-    return () => card?.els.forEach((el) => el.removeAttribute("data-picked"));
+    if (!card) return;
+    markWords("picked", card.range);
+    return () => markWords("picked", null);
   }, [card]);
 
   // Load the details for the open card.

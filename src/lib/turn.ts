@@ -3,7 +3,7 @@ import type { TeacherId } from "@/config/teachers";
 import { usePlayer } from "@/store/player";
 import { activeSession, teacherById, useChat, type Message, type TeacherMessage } from "@/store/chat";
 import { getBlob, saveBlob } from "./audioStore";
-import { getTtsSource, prefetchTts, primeCloudTts } from "./ttsClient";
+import { getTtsSource, prefetchTts } from "./ttsClient";
 import type { Evaluation, HistoryTurn, TurnEvent } from "./types";
 import { toGeminiAudio } from "./wav";
 import { t } from "@/i18n";
@@ -137,6 +137,7 @@ export async function recheckTurn(studentId: string, note: { text?: string; audi
       rawTranscript: ev.raw_transcript,
       words: ev.word_timings,
       correctedSentence: ev.corrected_full_sentence,
+      translation: ev.portuguese_translation,
       segments: ev.diff_segments,
     });
   } catch (e) {
@@ -175,7 +176,6 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
       if (e.type === "reply") {
         // Fast pass: show what they said and the teacher's answer now; corrections follow.
         replied = true;
-        if (e.audio) void primeCloudTts(teacherId, e.english_text, e.audio);
         patchMessage(sessionId, studentId, { liveTranscript: e.raw_transcript });
         patchMessage(sessionId, replyId, { status: "ready", text: e.english_text, translation: e.portuguese_translation });
         const now = useChat.getState();
@@ -187,12 +187,12 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
       } else if (e.type === "evaluation") {
         evaluated = true;
         const ev = e.evaluation;
-        if (e.audio) void primeCloudTts(teacherId, ev.corrected_full_sentence || ev.raw_transcript, e.audio);
         patchMessage(sessionId, studentId, {
           status: "ready",
           rawTranscript: ev.raw_transcript,
           words: ev.word_timings,
           correctedSentence: ev.corrected_full_sentence,
+          translation: ev.portuguese_translation,
           segments: ev.diff_segments,
         });
         // "Versão corrigida" is usually the next thing played: have it ready.

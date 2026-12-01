@@ -28,12 +28,6 @@ async function key(provider: TtsProvider, teacherId: TeacherId, text: string, sl
   return `tts:${provider}:${voiceId(provider, teacherId)}:${slow ? "s" : "n"}:${await sha(text.trim())}`;
 }
 
-/** Prime the cache with Cloud audio that already came back from /api/chat-turn. */
-export async function primeCloudTts(teacherId: TeacherId, text: string, payload: TtsPayload) {
-  if (!payload.audioBase64 || !text.trim()) return;
-  await saveBlob(await key("cloud", teacherId, text, false), base64ToBlob(payload.audioBase64, payload.mimeType));
-}
-
 let polling = false;
 /** Ask the server to download/load Kokoro (no-op if done) and poll progress until it's on disk. */
 export async function initKokoro() {

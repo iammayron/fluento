@@ -3,7 +3,6 @@ import { isLevel } from "@/config/teachers";
 import { evaluateAudio, quickReply } from "@/lib/gemini";
 import { explainLang } from "@/lib/serverLang";
 import { getTeacher } from "@/lib/teacherStore";
-import { isCloudConfigured, synthesize } from "@/lib/tts";
 import type { HistoryTurn, TurnEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -66,7 +65,6 @@ export async function POST(req: Request) {
       level: lvl,
       history: parseHistory(form.get("history")),
     };
-    const cloud = form.get("tts") === "cloud" && isCloudConfigured();
     const lang = await explainLang(); // explanations follow the app language
     const replyWanted = form.get("only") !== "evaluation"; // re-checks ("Adicionar contexto") only need corrections
 
@@ -79,16 +77,13 @@ export async function POST(req: Request) {
         const reply = !replyWanted
           ? Promise.resolve()
           : quickReply(input)
-              .then(async (r) => send({ type: "reply", ...r, audio: cloud ? await synthesize(teacher, r.english_text) : undefined }))
+              .then((r) => send({ type: "reply", ...r }))
               .catch((e) => {
                 console.error("[chat-turn] reply", e);
                 send({ type: "error", part: "reply", error: "O professor não conseguiu responder. Tente novamente." });
               });
         const evaluation = evaluateAudio({ ...input, note, lang })
-          .then(async (ev) => {
-            const text = ev.corrected_full_sentence || ev.raw_transcript;
-            send({ type: "evaluation", evaluation: ev, audio: cloud && text ? await synthesize(teacher, text) : undefined });
-          })
+          .then((evaluation) => send({ type: "evaluation", evaluation }))
           .catch((e) => {
             console.error("[chat-turn] evaluation", e);
             send({ type: "error", part: "evaluation", error: "Não foi possível analisar seu áudio. Tente novamente." });

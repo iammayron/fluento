@@ -172,6 +172,7 @@ export function sanitizeEvaluation(raw: unknown, lang: keyof typeof TIPS = "pt")
     raw_transcript: rawTranscript,
     word_timings: cleanTimings(o.word_timings, rawTranscript),
     corrected_full_sentence: cleanCorrected(corrected || rawTranscript),
+    portuguese_translation: str(o.portuguese_translation),
     diff_segments: markFluency(
       segments.length
         ? segments

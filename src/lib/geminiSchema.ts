@@ -6,6 +6,7 @@ export const evaluationSchema: Schema = {
   properties: {
     raw_transcript: { type: Type.STRING },
     corrected_full_sentence: { type: Type.STRING },
+    portuguese_translation: { type: Type.STRING },
     diff_segments: {
       type: Type.ARRAY,
       items: {
@@ -39,8 +40,8 @@ export const evaluationSchema: Schema = {
       },
     },
   },
-  required: ["raw_transcript", "corrected_full_sentence", "diff_segments", "word_timings"],
-  propertyOrdering: ["raw_transcript", "word_timings", "corrected_full_sentence", "diff_segments"],
+  required: ["raw_transcript", "corrected_full_sentence", "portuguese_translation", "diff_segments", "word_timings"],
+  propertyOrdering: ["raw_transcript", "word_timings", "corrected_full_sentence", "portuguese_translation", "diff_segments"],
 };
 
 /** Placement test result. Level is derived from cefr on the server, not asked of the model. */

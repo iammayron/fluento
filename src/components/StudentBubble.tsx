@@ -1,10 +1,11 @@
 "use client";
-import { AlertCircle, CheckCircle2, Loader2, Mic } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, Languages, Loader2, Mic } from "lucide-react";
 import { motion } from "framer-motion";
 import type { TeacherId } from "@/config/teachers";
 import { getBlobUrl } from "@/lib/audioStore";
 import { getTtsSource } from "@/lib/ttsClient";
-import type { StudentMessage } from "@/store/chat";
+import { useChat, type StudentMessage } from "@/store/chat";
 import { ContextNote } from "./ContextNote";
 import { DiffTranscript } from "./DiffTranscript";
 import { Karaoke } from "./Karaoke";
@@ -31,6 +32,8 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
   const hasErrors = msg.segments?.some((s) => s.type !== "unchanged") ?? false;
   const correctedId = `c:${msg.id}`;
   const secs = Math.max(1, Math.round(msg.durationMs / 1000));
+  const showAll = useChat((s) => s.showTranslations);
+  const [showOne, setShowOne] = useState(false);
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
@@ -88,6 +91,18 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
             disabled={!ready || !msg.correctedSentence}
             resolveUrl={() => getTtsSource(teacherId, msg.correctedSentence ?? "")}
           />
+          {msg.translation && (
+            <button
+              type="button"
+              onClick={() => setShowOne((v) => !v)}
+              aria-pressed={showOne}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-xs text-zinc-400 transition hover:bg-white/5 ${
+                showOne || showAll ? "bg-white/5 text-zinc-200" : ""
+              }`}
+            >
+              <Languages className="h-3.5 w-3.5" /> PT
+            </button>
+          )}
           <ContextNote teacherId={teacherId} messageId={msg.id} disabled={msg.status === "pending"} />
         </div>
 
@@ -98,9 +113,16 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
         )}
 
         {ready && msg.correctedSentence && hasErrors && (
-          <p data-speak data-speak-teacher={teacherId} className="mt-3 border-t border-line pt-3 text-sm leading-relaxed text-zinc-500">
-            <Karaoke text={msg.correctedSentence} audioId={correctedId} />
-          </p>
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{t("student.corrected")}</p>
+            <p data-speak data-speak-teacher={teacherId} className="text-sm leading-relaxed text-zinc-300">
+              <Karaoke text={msg.correctedSentence} audioId={correctedId} />
+            </p>
+          </div>
+        )}
+
+        {ready && msg.translation && (showAll || showOne) && (
+          <p className="mt-3 border-t border-line pt-3 text-sm italic text-zinc-400">{msg.translation}</p>
         )}
       </div>
     </motion.div>

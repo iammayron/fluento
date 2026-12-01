@@ -58,7 +58,7 @@ export function DiffTranscript({ segments, teacherId, messageId, timedWords }: P
     <>
       {words(text).map((w, j) => (
         <span key={j}>
-          <span data-word data-w={aligned ? from + j : undefined} className="word">
+          <span data-word data-w={aligned ? from + j : undefined} className="cursor-pointer">
             {w}
           </span>{" "}
         </span>
