@@ -243,6 +243,8 @@ export const pt = {
   "turn.voiceNote": "Nota de voz",
   "turn.analyzeFailed": "Não foi possível analisar seu áudio. Tente novamente.",
   "turn.interrupted": "Interrompido. Use “Corrigir transcrição” para analisar de novo.",
+  // --- data ---
+  "data.loadError": "Não foi possível carregar seus dados. Recarregue a página.",
 } as const;
 
 export type Key = keyof typeof pt;

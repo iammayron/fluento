@@ -1,62 +1,25 @@
 "use client";
 
-/** IndexedDB blob store with an in-memory fallback (private mode / blocked IDB). */
-const DB = "fala-ai-audio"; // old prefix kept on purpose: renaming would lose saved recordings and voices
-const STORE = "blobs";
+/** The student's recordings, kept in S3 behind /api/recordings/<msgId>. Cached in memory for this page load. */
 const memory = new Map<string, Blob>();
 const urls = new Map<string, string>();
+const url = (key: string) => `/api/recordings/${encodeURIComponent(key)}`;
 
-function open(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
-    if (typeof indexedDB === "undefined") return resolve(null);
-    try {
-      const req = indexedDB.open(DB, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-let dbPromise: Promise<IDBDatabase | null> | null = null;
-const db = () => (dbPromise ??= open());
-
+/** Keeps the blob for replay right away, then uploads it. Throws when the upload fails. */
 export async function saveBlob(key: string, blob: Blob): Promise<void> {
   memory.set(key, blob);
-  const d = await db();
-  if (!d) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const tx = d.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).put(blob, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  const res = await fetch(url(key), { method: "PUT", body: blob, headers: { "Content-Type": blob.type || "application/octet-stream" } });
+  if (!res.ok) throw new Error(`recording upload ${res.status}`);
 }
 
 export async function getBlob(key: string): Promise<Blob | null> {
   const m = memory.get(key);
   if (m) return m;
-  const d = await db();
-  if (!d) return null;
-  return new Promise((resolve) => {
-    try {
-      const req = d.transaction(STORE, "readonly").objectStore(STORE).get(key);
-      req.onsuccess = () => {
-        const b = (req.result as Blob | undefined) ?? null;
-        if (b) memory.set(key, b);
-        resolve(b);
-      };
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+  const res = await fetch(url(key)).catch(() => null);
+  if (!res?.ok) return null;
+  const b = await res.blob();
+  memory.set(key, b);
+  return b;
 }
 
 export async function getBlobUrl(key: string): Promise<string | null> {
@@ -64,9 +27,9 @@ export async function getBlobUrl(key: string): Promise<string | null> {
   if (cached) return cached;
   const blob = await getBlob(key);
   if (!blob) return null;
-  const url = URL.createObjectURL(blob);
-  urls.set(key, url);
-  return url;
+  const u = URL.createObjectURL(blob);
+  urls.set(key, u);
+  return u;
 }
 
 export function base64ToBlob(b64: string, mime: string): Blob {

@@ -1,20 +1,17 @@
 import { NextResponse } from "next/server";
 import { validateTeacher } from "@/config/teachers";
-import { fail, readJson } from "@/lib/http";
-import { listTeachers, newTeacherId, saveTeachers } from "@/lib/teacherStore";
+import { fail, readJson, requireUser, withErrors } from "@/lib/http";
+import { insertTeacher, listTeachers, newTeacherId } from "@/lib/teacherStore";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
-export async function GET() {
-  return NextResponse.json(await listTeachers());
-}
-
-export async function POST(req: Request) {
-  const list = await listTeachers();
+/** Creates one of the user's own teachers. The list comes with GET /api/state. */
+export const POST = withErrors("teachers", "Erro ao salvar professor.", async (req: Request) => {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   const body = await readJson(req);
-  const t = validateTeacher(body, newTeacherId(String(body.name ?? ""), list));
+  const t = validateTeacher(body, newTeacherId(String(body.name ?? ""), await listTeachers(u.userId)));
   if (typeof t === "string") return fail(t);
-  await saveTeachers([...list, t]);
+  await insertTeacher(u.userId, t);
   return NextResponse.json(t, { status: 201 });
-}
+});

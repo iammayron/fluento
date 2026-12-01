@@ -1,7 +1,7 @@
 "use client";
 import type { Teacher, TeacherId } from "@/config/teachers";
 import { teacherById, useChat } from "@/store/chat";
-import { base64ToBlob, getBlobUrl, saveBlob } from "./audioStore";
+import { base64ToBlob } from "./audioStore";
 import type { KokoroStatus, TtsPayload } from "./types";
 
 /** What the player should play: a ready audio URL, or live browser speech. */
@@ -17,9 +17,9 @@ async function sha(text: string): Promise<string> {
     .join("");
 }
 
-/** Cache key includes the voice, so changing a teacher's voice never serves stale audio. ("kokoro" kept: existing cached keys.) */
+/** Cache key includes the voice, so changing a teacher's voice never serves stale audio. */
 async function key(teacherId: TeacherId, text: string, slow: boolean) {
-  return `tts:kokoro:${teacherById(teacherId).localVoice.kokoro}:${slow ? "s" : "n"}:${await sha(text.trim())}`;
+  return `${teacherById(teacherId).localVoice.kokoro}:${slow ? "s" : "n"}:${await sha(text.trim())}`;
 }
 
 /** Kokoro audio from /api/tts for a saved teacher (`teacherId`) or the editor's unsaved `draft`. Throws on failure. */
@@ -57,12 +57,15 @@ export async function initKokoro() {
   }
 }
 
+/** Object URLs of lines already fetched this page load (the server caches the audio itself in S3). */
+const urls = new Map<string, string>();
+
 /** Same line already being generated (a prefetch, or a double click) -> share that request. */
 const inflight = new Map<string, Promise<PlaySource>>();
 
 export async function getTtsSource(teacherId: TeacherId, text: string, slow = false): Promise<PlaySource> {
   const k = await key(teacherId, text, slow);
-  const hit = await getBlobUrl(k);
+  const hit = urls.get(k);
   if (hit) return { kind: "url", url: hit };
 
   let p = inflight.get(k);
@@ -80,9 +83,9 @@ async function synthesize(k: string, teacherId: TeacherId, text: string, slow: b
     return null;
   });
   if (!blob) return { kind: "speech", teacherId, text, slow };
-  await saveBlob(k, blob);
-  const url = await getBlobUrl(k);
-  return url ? { kind: "url", url } : { kind: "speech", teacherId, text, slow };
+  const url = URL.createObjectURL(blob);
+  urls.set(k, url);
+  return { kind: "url", url };
 }
 
 /**

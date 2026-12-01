@@ -22,7 +22,7 @@ Gates: the Stop hook (`.claude/hooks/check-stop.sh`) runs typecheck + tests when
 - `src/lib/turn.ts` — client side of a turn: reads the NDJSON stream, patches messages in the store
 - `src/config/teachers.ts` — `Teacher`, `Level`, `ACCENTS`, `COUNTRIES`, `KOKORO_VOICES`, `validateTeacher` (shared client + server)
 - `src/config/placement.ts` — CEFR placement questions, `cefrToLevel`
-- `src/store/chat.ts` (app state, persisted), `src/store/player.ts` (single shared `Audio` element)
+- `src/store/chat.ts` (app state; `hydrate()` loads `/api/state`, setters write through to `/api/prefs`, `/api/conversations/[id]`, `/api/placement`), `src/store/player.ts` (single shared `Audio` element)
 - `src/i18n/pt.ts` is the key source; `en.ts` is `Record<Key, string>`, so the type check enforces matching keys
 
 ## Contracts that live in several files (change all copies together)
@@ -40,10 +40,11 @@ Use the `contract-auditor` agent after touching any of these; `/ai-field` and `/
 
 ## Gotchas
 
-- **Never rename the storage keys** `fala-ai-settings` (store/chat.ts), `fala-ai-audio` (IndexedDB, lib/audioStore.ts), `fala-ai-assistant-lang`, or the `fala-lang` cookie (serverLang.ts ↔ AppLanguage.tsx). Renaming wipes saved settings, history and recordings. A hook blocks it.
-- `data/` (teachers.json, avatars) and `models/` are written at runtime and git-ignored. Edit `src/config/seed-teachers.json` / `public/avatars/` for shipped teachers. A hook blocks edits under `data/` and `models/`.
-- Persisted Zustand state has no `version`/`migrate`: a shape change to a persisted field must tolerate old data on rehydrate.
-- `import "server-only"` guards gemini, teacherStore, teacherAssistant, serverLang, kokoroServer, whisperServer, avatarGen, http. Client code may only `import type` from them. `geminiSchema`, `prompts`, `sanitize` are server-used but unguarded: don't import them client-side.
+- **Data**: per-user data lives in Postgres via Drizzle (`src/db/schema.ts`: `users.prefs`/`placement`, `conversations`, `teachers`) and blobs in S3 via `lib/s3.ts` (`rec/<userId>/<msgId>`, `avatars/<userId>/`, `tts/` cache). Nothing goes in localStorage, IndexedDB or app cookies. `npm run db:up` starts dev Postgres (port 5433) + S3; `npm run db:migrate` applies `drizzle/`. Every API route except `api/auth` starts with `requireUser()`.
+- Seed teachers (`src/config/seed-teachers.json` + `public/avatars/`) are shared and read-only: never stored in the DB, can't be edited or deleted (`isSeedTeacher`).
+- `models/` (and the retired `data/`) are written at runtime and git-ignored. A hook blocks edits under both.
+- `prefs` and `conversations.messages` are jsonb with no migration: a shape change must tolerate old rows (`cleanPrefs` in `lib/userData.ts` validates prefs).
+- `import "server-only"` guards db, s3, auth, gemini, teacherStore, teacherAssistant, serverLang, kokoroServer, whisperServer, avatarGen, http. Client code may only `import type` from them. `geminiSchema`, `prompts`, `sanitize` are server-used but unguarded: don't import them client-side.
 - `seed-teachers.json` is bundled into the client (`DEFAULT_TEACHERS` in store/chat.ts): no secrets there.
 - `.npmrc` skips onnxruntime-node's CUDA download; keep it. `next.config.mjs` `serverExternalPackages` must keep kokoro-js, @huggingface/transformers, onnxruntime-node.
 - Whisper wants 16 kHz/16-bit mono WAV (client converts in `lib/wav.ts`); anything else silently yields no timings.

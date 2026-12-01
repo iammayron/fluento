@@ -1,12 +1,8 @@
 import "server-only";
-import fs from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
 import { TEACHER_COLORS, type Teacher } from "@/config/teachers";
 import { getGemini } from "./gemini";
-
-/** Generated in the app at runtime. Shipped portraits live in public/avatars instead (public/ is fixed at build time). */
-export const AVATAR_DIR = path.join(process.cwd(), "data", "avatars");
+import { putObject } from "./s3";
 
 type Draft = Pick<Teacher, "name" | "city" | "country" | "vibe" | "tagline" | "backstory" | "avatarGradient"> & { appearance?: string };
 
@@ -39,11 +35,13 @@ export async function generateAvatar(t: Draft): Promise<Buffer> {
   return sharp(Buffer.from(data, "base64")).resize(256, 256, { fit: "cover" }).webp({ quality: 82 }).toBuffer();
 }
 
-/** Saves a runtime avatar and returns its URL (served by /api/avatars/[file]). */
-export async function saveAvatar(img: Buffer, name: string): Promise<string> {
+/**
+ * Saves a generated avatar to S3 (avatars/<userId>/<file>) and returns its URL, served only to that user by
+ * /api/avatars/[...path]. Shipped portraits live in public/avatars instead.
+ */
+export async function saveAvatar(img: Buffer, name: string, userId: string): Promise<string> {
   const slug = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "teacher";
   const file = `${slug}-${Date.now().toString(36)}.webp`;
-  await fs.mkdir(AVATAR_DIR, { recursive: true });
-  await fs.writeFile(path.join(AVATAR_DIR, file), img);
-  return `/api/avatars/${file}`;
+  await putObject(`avatars/${userId}/${file}`, img, "image/webp");
+  return `/api/avatars/${userId}/${file}`;
 }

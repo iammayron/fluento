@@ -1,29 +1,29 @@
 import { NextResponse } from "next/server";
-import { validateTeacher } from "@/config/teachers";
-import { fail, readJson } from "@/lib/http";
-import { listTeachers, saveTeachers } from "@/lib/teacherStore";
+import { isSeedTeacher, validateTeacher } from "@/config/teachers";
+import { fail, readJson, requireUser, withErrors } from "@/lib/http";
+import { deleteTeacher, updateTeacher } from "@/lib/teacherStore";
 
 export const runtime = "nodejs";
 
 type Ctx = { params: Promise<{ id: string }> };
+const SEED_LOCKED = "Os professores padrão não podem ser alterados.";
 
-export async function PUT(req: Request, { params }: Ctx) {
+export const PUT = withErrors("teachers/[id]", "Erro ao salvar professor.", async (req: Request, { params }: Ctx) => {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   const { id } = await params;
-  const list = await listTeachers();
-  const i = list.findIndex((t) => t.id === id);
-  if (i < 0) return fail("Professor não encontrado.", 404);
+  if (isSeedTeacher(id)) return fail(SEED_LOCKED, 403);
   const t = validateTeacher(await readJson(req), id);
   if (typeof t === "string") return fail(t);
-  list[i] = t;
-  await saveTeachers(list);
+  if (!(await updateTeacher(u.userId, t))) return fail("Professor não encontrado.", 404);
   return NextResponse.json(t);
-}
+});
 
-export async function DELETE(_req: Request, { params }: Ctx) {
+export const DELETE = withErrors("teachers/[id]", "Erro ao excluir professor.", async (_req: Request, { params }: Ctx) => {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   const { id } = await params;
-  const list = await listTeachers();
-  if (!list.some((t) => t.id === id)) return fail("Professor não encontrado.", 404);
-  if (list.length === 1) return fail("Mantenha pelo menos um professor.");
-  await saveTeachers(list.filter((t) => t.id !== id));
+  if (isSeedTeacher(id)) return fail(SEED_LOCKED, 403);
+  if (!(await deleteTeacher(u.userId, id))) return fail("Professor não encontrado.", 404);
   return NextResponse.json({ ok: true });
-}
+});

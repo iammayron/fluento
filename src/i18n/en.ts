@@ -242,4 +242,6 @@ export const en: Record<Key, string> = {
   "turn.voiceNote": "Voice note",
   "turn.analyzeFailed": "Couldn't analyze your audio. Please try again.",
   "turn.interrupted": "Interrupted. Use “Fix transcript” to analyse it again.",
+  // --- data ---
+  "data.loadError": "Couldn't load your data. Reload the page.",
 };

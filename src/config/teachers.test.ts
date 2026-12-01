@@ -74,7 +74,7 @@ describe("validateTeacher", () => {
     });
   });
 
-  it.each(["/avatars/mayron.webp", "/api/avatars/ana-123.webp"])("keeps avatarUrl %j", (avatarUrl) => {
+  it.each(["/avatars/mayron.webp", "/api/avatars/0b5e2c1a-7d4e-4b8a-9f3c-2a1b3c4d5e6f/ana-123.webp"])("keeps avatarUrl %j", (avatarUrl) => {
     expect(ok({ ...valid, avatarUrl }).avatarUrl).toBe(avatarUrl);
   });
 
@@ -84,6 +84,8 @@ describe("validateTeacher", () => {
     "/avatars/Ana.webp",
     "/avatars/a.png",
     "/avatars/a/b.webp",
+    "/api/avatars/ana-123.webp",
+    "/api/avatars/u/../x.webp",
     "//avatars/a.webp",
     "",
   ])("drops avatarUrl %j", (avatarUrl) => {

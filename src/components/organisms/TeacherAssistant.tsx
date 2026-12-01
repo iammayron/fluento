@@ -4,6 +4,7 @@ import { ImagePlus, Save, Send, Sparkles, X } from "lucide-react";
 import type { AssistantLang, AssistantPatch } from "@/lib/teacherAssistant";
 import { postJson } from "@/lib/apiClient";
 import { useT } from "@/i18n";
+import { useChat } from "@/store/chat";
 import { Button } from "@/components/atoms/Button";
 import { Card } from "@/components/atoms/Card";
 import { IconButton } from "@/components/atoms/IconButton";
@@ -13,7 +14,6 @@ import { SegmentedControl } from "@/components/molecules/SegmentedControl";
 
 type Msg = { role: "assistant" | "user"; text: string; changed?: (keyof AssistantPatch)[] };
 
-const LANG_KEY = "fala-ai-assistant-lang";
 const FIELD_LABELS: Record<AssistantLang, Record<keyof AssistantPatch, string>> = {
   pt: {
     name: "nome", city: "cidade", country: "país", accent: "sotaque", vibe: "estilo", tagline: "profissão",
@@ -51,15 +51,6 @@ const T = {
   },
 };
 
-function savedLang(): AssistantLang | null {
-  try {
-    const v = localStorage.getItem(LANG_KEY);
-    return v === "pt" || v === "en" ? v : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Chatbot that fills the teacher form: one open question at a time, free answers in PT or EN.
  * Each reply returns field changes, applied live to the form (`onPatch`); the user reviews and saves.
@@ -75,7 +66,9 @@ export function TeacherAssistant(props: {
   onSave: () => void;
   onClose: () => void;
 }) {
-  const [lang, setLang] = useState<AssistantLang | null>(null);
+  // Saved in the user's prefs; null until they pick one.
+  const lang = useChat((s) => s.assistantLang);
+  const setLang = useChat((s) => s.setAssistantLang);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,9 +78,6 @@ export function TeacherAssistant(props: {
   const t = T[lang ?? "pt"];
   const tr = useT();
 
-  useEffect(() => {
-    setLang(savedLang()); // after mount: localStorage isn't available during SSR
-  }, []);
   useEffect(() => {
     if (lang && messages.length === 0) setMessages([{ role: "assistant", text: props.editingName ? T[lang].editIntro(props.editingName) : T[lang].createIntro }]);
   }, [lang, messages.length, props.editingName]);
@@ -99,11 +89,6 @@ export function TeacherAssistant(props: {
   const chooseLang = (l: AssistantLang) => {
     setLang(l);
     setMessages([]); // the greeting is re-written in the new language (only possible before the first answer)
-    try {
-      localStorage.setItem(LANG_KEY, l);
-    } catch {
-      /* private mode: the choice just isn't remembered */
-    }
   };
 
   const request = async (history: Msg[]) => {

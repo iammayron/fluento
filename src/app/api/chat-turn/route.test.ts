@@ -4,7 +4,8 @@ import { MAX_AUDIO_BYTES } from "@/lib/http";
 import { DEFAULT_TEACHERS } from "@/config/teachers";
 import { POST } from "./route";
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("@/lib/auth", () => ({ auth: async () => ({ user: { id: "u1" } }) }));
+vi.mock("@/lib/serverLang", () => ({ explainLang: async () => "pt" }));
 vi.mock("@/lib/teacherStore", () => ({ getTeacher: vi.fn() }));
 vi.mock("@/lib/whisperServer", () => ({ whisperWordTimings: vi.fn(async () => [{ word: "hi", start: 0, end: 0.4 }]) }));
 vi.mock("@/lib/gemini", () => ({
@@ -19,7 +20,7 @@ const turn = (audio: Blob, teacherId = "liam") => {
   return POST(new Request("http://x/api/chat-turn", { method: "POST", body: form }));
 };
 
-beforeEach(() => vi.mocked(getTeacher).mockImplementation(async (id) => (id === "liam" ? DEFAULT_TEACHERS[0] : null)));
+beforeEach(() => vi.mocked(getTeacher).mockImplementation(async (_userId, id) => (id === "liam" ? DEFAULT_TEACHERS[0] : null)));
 
 test("400 for an unknown teacher", async () => {
   const res = await turn(new Blob([new Uint8Array(4)]), "nobody");
