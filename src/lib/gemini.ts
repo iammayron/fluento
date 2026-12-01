@@ -62,9 +62,11 @@ export async function generate(params: Omit<GenerateContentParameters, "model">)
   let rejected: unknown;
   let down: unknown;
   for (let i = 0; ; i++) {
+    const started = Date.now();
     try {
       const res = await getClient().models.generateContent({ ...params, model: models[i] });
       coolingUntil.delete(models[i]);
+      console.info(`[timing] gemini ${models[i]} ${Date.now() - started}ms`);
       return res;
     } catch (e) {
       if (isModelDown(e)) {

@@ -60,16 +60,18 @@ export const POST = withErrors("chat-turn", "Não foi possível processar seu á
   const stream = new ReadableStream({
     async start(controller) {
       const send = (e: TurnEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
+      const t0 = Date.now();
+      const lap = (stage: string) => console.info(`[timing] chat-turn ${stage} ${Date.now() - t0}ms`);
       const reply = !replyWanted
         ? Promise.resolve()
         : quickReply(input)
-            .then((r) => send({ type: "reply", ...r }))
+            .then((r) => (lap("reply"), send({ type: "reply", ...r })))
             .catch((e) => {
               console.error("[chat-turn] reply", e);
               send({ type: "error", part: "reply", error: aiDown(e) ? "ai.unavailable" : "O professor não conseguiu responder. Tente novamente." });
             });
       const evaluation = evaluateAudio({ ...input, note, lang })
-        .then((evaluation) => send({ type: "evaluation", evaluation }))
+        .then((evaluation) => (lap("evaluation"), send({ type: "evaluation", evaluation })))
         .catch((e) => {
           console.error("[chat-turn] evaluation", e);
           send({ type: "error", part: "evaluation", error: aiDown(e) ? "ai.unavailable" : "Não foi possível analisar seu áudio. Tente novamente." });
@@ -78,7 +80,7 @@ export const POST = withErrors("chat-turn", "Não foi possível processar seu á
       const timings = !replyWanted
         ? Promise.resolve()
         : whisperWordTimings(input.audio)
-            .then((words) => words.length && send({ type: "timings", words }))
+            .then((words) => (lap("whisper"), words.length && send({ type: "timings", words })))
             .catch((e) => console.error("[chat-turn] timings", e)); // the evaluation's timings remain as a fallback
       await Promise.all([reply, evaluation, timings]);
       controller.close();

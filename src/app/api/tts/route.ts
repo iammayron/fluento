@@ -30,7 +30,9 @@ export const POST = withErrors("tts", "Falha ao gerar áudio.", async (req: Requ
   // A cache outage must not take the voices down: treat it as a miss.
   const hit = await getObject(key).catch((e) => (console.warn("[tts] cache read", e), null));
   if (hit) return NextResponse.json({ audioBase64: hit.data.toString("base64"), mimeType: hit.contentType } satisfies TtsPayload);
+  const started = Date.now();
   const audio = await kokoroSynthesize(teacher, text, slow === true);
+  console.info(`[timing] tts kokoro ${text.length} chars ${Date.now() - started}ms`);
   void putObject(key, Buffer.from(audio.audioBase64, "base64"), audio.mimeType).catch((e) => console.warn("[tts] cache write", e));
   return NextResponse.json(audio);
 });
