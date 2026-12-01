@@ -296,6 +296,9 @@ export const pt = {
   "login.privacyLink": "Política de privacidade",
   // --- data ---
   "data.loadError": "Não foi possível carregar seus dados. Recarregue a página.",
+  // --- ai ---
+  "ai.unavailable": "Nossa IA está indisponível no momento. Tente de novo em alguns minutos.",
+  "placement.answersFailed": "{n} de suas respostas não puderam ser avaliadas, então ainda não dá para definir seu nível.",
 } as const;
 
 export type Key = keyof typeof pt;

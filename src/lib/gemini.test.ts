@@ -10,7 +10,8 @@ vi.mock("@google/genai", async (importOriginal) => ({
 
 vi.mock("@/db", () => ({ db: {} })); // serverLang (imported by gemini) loads the DB client
 
-const { generate, geminiModels } = await import("./gemini");
+const { AiUnavailableError, generate, geminiModels } = await import("./gemini");
+const { withErrors } = await import("./http");
 const apiError = (status: number) => Object.assign(new Error(`status ${status}`), { status });
 
 describe("geminiModels", () => {
@@ -52,8 +53,19 @@ describe("generate", () => {
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
-  it("throws the last model's error when every model is unavailable", async () => {
+  it("throws AiUnavailableError (cause = last error) when every model is unavailable", async () => {
     generateContent.mockRejectedValueOnce(apiError(503)).mockRejectedValueOnce(apiError(429));
-    await expect(generate({ contents: "hi" })).rejects.toMatchObject({ status: 429 });
+    const err = await generate({ contents: "hi" }).catch((e) => e);
+    expect(err).toBeInstanceOf(AiUnavailableError);
+    expect(err.cause).toMatchObject({ status: 429 });
+  });
+
+  it("routes answer 503 ai.unavailable for it, so the client can tell the AI is down", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await withErrors("t", "generic", async () => {
+      throw new AiUnavailableError("down");
+    })();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "ai.unavailable" });
   });
 });

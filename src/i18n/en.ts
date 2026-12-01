@@ -295,4 +295,7 @@ export const en: Record<Key, string> = {
   "login.privacyLink": "Privacy policy",
   // --- data ---
   "data.loadError": "Couldn't load your data. Reload the page.",
+  // --- ai ---
+  "ai.unavailable": "Our AI is unavailable right now. Please try again in a few minutes.",
+  "placement.answersFailed": "{n} of your answers couldn't be evaluated, so we can't set your level yet.",
 };

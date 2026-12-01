@@ -41,7 +41,9 @@ export function PlacementTest({ onDone }: { onDone: () => void }) {
   const [result, setResult] = useState<PlacementResult | null>(null);
   const [error, setError] = useState("");
   // Per-answer analysis starts as soon as each answer is sent; the final step only combines the notes.
-  const notes = useRef<Promise<PlacementAnswerNote | null>[]>([]);
+  // A failed analysis resolves to its Error (never to null, which means "skipped"), and the recording is kept for a retry.
+  const notes = useRef<Promise<PlacementAnswerNote | null | Error>[]>([]);
+  const blobs = useRef<Blob[]>([]);
   const [states, setStates] = useState<AnswerState[]>([]);
   const [finalizing, setFinalizing] = useState(false);
   const mark = (i: number, st: AnswerState) => setStates((prev) => Object.assign([...prev], { [i]: st }));
@@ -67,8 +69,15 @@ export function PlacementTest({ onDone }: { onDone: () => void }) {
     setFinalizing(false);
     try {
       const all = await Promise.all(Array.from({ length: N }, (_, i) => notes.current[i] ?? Promise.resolve(null)));
+      // No level without a real evaluation of every answer: an AI outage must not turn into "you skipped everything".
+      const failed = all.filter((n): n is Error => n instanceof Error);
+      if (failed.length) {
+        setError(`${tr("placement.answersFailed", { n: failed.length })} ${failed[0].message}`);
+        setStep("error");
+        return;
+      }
       setFinalizing(true);
-      const r = await postJson<PlacementResult>("/api/placement", { notes: all }, "placement.evalFailed");
+      const r = await postJson<PlacementResult>("/api/placement", { notes: all as (PlacementAnswerNote | null)[] }, "placement.evalFailed");
       setResult(r);
       setPlacement(r);
       setStep("result");
@@ -83,17 +92,29 @@ export function PlacementTest({ onDone }: { onDone: () => void }) {
     usePlayer.getState().stop();
     const i = step;
     if (blob) {
-      mark(i, "pending");
-      notes.current[i] = assess(i, blob).then(
-        (n) => (mark(i, "done"), n),
-        () => (mark(i, "failed"), null), // counts as unanswered rather than blocking the result
-      );
+      blobs.current[i] = blob;
+      run(i);
     } else {
       mark(i, "skipped");
       notes.current[i] = Promise.resolve(null);
     }
     if (step < N - 1) setStep(step + 1);
     else void submit();
+  };
+
+  /** Analyses one recorded answer (again, on retry). */
+  function run(i: number) {
+    mark(i, "pending");
+    notes.current[i] = assess(i, blobs.current[i]).then(
+      (n) => (mark(i, "done"), n),
+      (e: unknown) => (mark(i, "failed"), e instanceof Error ? e : new Error(tr("placement.evalFailed"))),
+    );
+  }
+
+  /** Re-sends only the answers whose analysis failed, then finishes as usual. */
+  const retry = () => {
+    states.forEach((st, i) => st === "failed" && run(i));
+    void submit();
   };
 
   const close = () => {
@@ -145,7 +166,7 @@ export function PlacementTest({ onDone }: { onDone: () => void }) {
           {step === "error" && (
             <div className="space-y-4 pt-10 text-center">
               <p className="text-sm text-error">{error}</p>
-              <Button pill onClick={() => void submit()}>
+              <Button pill onClick={retry}>
                 {tx("common.tryAgain")}
               </Button>
             </div>

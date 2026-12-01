@@ -33,6 +33,8 @@ export function withErrors<A extends unknown[]>(tag: string, message: string, ha
       return await handler(...args);
     } catch (e) {
       console.error(`[${tag}]`, e);
+      // gemini.ts AiUnavailableError (matched by name: http must not import the Gemini client).
+      if ((e as Error)?.name === "AiUnavailableError") return fail("ai.unavailable", 503);
       return fail(message, 500);
     }
   };

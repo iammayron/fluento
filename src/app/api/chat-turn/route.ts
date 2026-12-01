@@ -1,9 +1,11 @@
-import { evaluateAudio, quickReply } from "@/lib/gemini";
+import { AiUnavailableError, evaluateAudio, quickReply } from "@/lib/gemini";
 import { fail, levelOr, readAudio, requireUser, str, withErrors } from "@/lib/http";
 import { explainLang } from "@/lib/serverLang";
 import { whisperWordTimings } from "@/lib/whisperServer";
 import { getTeacher } from "@/lib/teacherStore";
 import type { HistoryTurn, TurnEvent } from "@/lib/types";
+
+const aiDown = (e: unknown) => e instanceof AiUnavailableError;
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -64,13 +66,13 @@ export const POST = withErrors("chat-turn", "Não foi possível processar seu á
             .then((r) => send({ type: "reply", ...r }))
             .catch((e) => {
               console.error("[chat-turn] reply", e);
-              send({ type: "error", part: "reply", error: "O professor não conseguiu responder. Tente novamente." });
+              send({ type: "error", part: "reply", error: aiDown(e) ? "ai.unavailable" : "O professor não conseguiu responder. Tente novamente." });
             });
       const evaluation = evaluateAudio({ ...input, note, lang })
         .then((evaluation) => send({ type: "evaluation", evaluation }))
         .catch((e) => {
           console.error("[chat-turn] evaluation", e);
-          send({ type: "error", part: "evaluation", error: "Não foi possível analisar seu áudio. Tente novamente." });
+          send({ type: "error", part: "evaluation", error: aiDown(e) ? "ai.unavailable" : "Não foi possível analisar seu áudio. Tente novamente." });
         });
       // Precise word timings for "Minha voz", measured locally (not needed for re-checks: same recording).
       const timings = !replyWanted

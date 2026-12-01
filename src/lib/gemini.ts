@@ -31,6 +31,11 @@ export function geminiModels(env: Record<string, string | undefined> = process.e
 /** Overloaded (503), rate-limited (429) or retired (404): worth trying the next model. Anything else is our bug. */
 const tryNextModel = (e: unknown) => [503, 429, 404].includes((e as { status?: number }).status ?? 0);
 
+/** Every model in the chain is overloaded, rate-limited or retired: the AI is down, not the request. Routes answer 503 "ai.unavailable". */
+export class AiUnavailableError extends Error {
+  name = "AiUnavailableError";
+}
+
 /** generateContent over the model chain: moves to the next model only when one is overloaded, rate-limited or retired. */
 export async function generate(params: Omit<GenerateContentParameters, "model">) {
   const models = geminiModels();
@@ -38,7 +43,8 @@ export async function generate(params: Omit<GenerateContentParameters, "model">)
     try {
       return await getClient().models.generateContent({ ...params, model: models[i] });
     } catch (e) {
-      if (i === models.length - 1 || !tryNextModel(e)) throw e;
+      if (!tryNextModel(e)) throw e;
+      if (i === models.length - 1) throw new AiUnavailableError(`No Gemini model available (${models.join(", ")})`, { cause: e });
       console.warn(`[gemini] ${models[i]} unavailable (${(e as { status?: number }).status}), trying ${models[i + 1]}`);
     }
   }

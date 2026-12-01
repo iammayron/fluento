@@ -6,7 +6,7 @@ import { getBlob, saveBlob } from "./audioStore";
 import { getTtsSource, prefetchTts } from "./ttsClient";
 import type { Evaluation, HistoryTurn, TurnEvent } from "./types";
 import { toGeminiAudio } from "./wav";
-import { t } from "@/i18n";
+import { t, tMaybe } from "@/i18n";
 
 const uid = () => crypto.randomUUID();
 
@@ -25,7 +25,7 @@ function toHistory(msgs: Message[]): HistoryTurn[] {
 export async function readTurn(res: Response, on: (e: TurnEvent) => void) {
   if (!res.ok || !res.body) {
     const j = await res.json().catch(() => ({}));
-    throw new Error(j.error || t("turn.audioError"));
+    throw new Error(j.error ? tMaybe(j.error) : t("turn.audioError"));
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -131,7 +131,7 @@ export async function recheckTurn(studentId: string, note: { text?: string; audi
     let failure = "";
     await readTurn(await fetch("/api/chat-turn", { method: "POST", body: form }), (e) => {
       if (e.type === "evaluation") ev = e.evaluation;
-      else if (e.type === "error") failure = e.error;
+      else if (e.type === "error") failure = tMaybe(e.error);
     });
     if (!ev) throw new Error(failure || t("turn.audioError"));
     patchMessage(sessionId, studentId, {
@@ -207,7 +207,7 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
       } else if (e.part === "reply") {
         patchMessage(sessionId, replyId, { status: "error" });
       } else {
-        patchMessage(sessionId, studentId, { status: "error", error: e.error });
+        patchMessage(sessionId, studentId, { status: "error", error: tMaybe(e.error) });
       }
     });
     if (!replied) patchMessage(sessionId, replyId, { status: "error" });
