@@ -28,8 +28,11 @@ export function geminiModels(env: Record<string, string | undefined> = process.e
   return [...new Set(list.map((m) => m.trim()).filter(Boolean))];
 }
 
-/** Fastest setting for the quick calls. Gemini 3 models (the lite fallback included) reject the old `thinkingBudget: 0` with a 400. */
-const QUICK_THINKING = { thinkingLevel: ThinkingLevel.MINIMAL };
+/**
+ * Fast setting for the quick calls, accepted by every model in the chain. A 400 never falls back, so check each model
+ * before changing this: lite rejects `thinkingBudget: 0`, 3.7/3.8 Flash reject `MINIMAL` (both checked 2026-12-01).
+ */
+const QUICK_THINKING = { thinkingLevel: ThinkingLevel.LOW };
 
 /** Overloaded (503), rate-limited (429) or retired (404): worth trying the next model. Anything else is our bug. */
 const tryNextModel = (e: unknown) => [503, 429, 404].includes((e as { status?: number }).status ?? 0);
