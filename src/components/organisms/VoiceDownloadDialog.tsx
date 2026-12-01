@@ -3,8 +3,12 @@ import { Check } from "lucide-react";
 import { useT } from "@/i18n";
 import { initKokoro } from "@/lib/ttsClient";
 import { useChat } from "@/store/chat";
+import { Button } from "@/components/atoms/Button";
+import { ProgressBar } from "@/components/atoms/ProgressBar";
+import { Dialog } from "@/components/molecules/Dialog";
 
 const mb = (bytes: number) => (bytes / 1e6).toFixed(0);
+const stay = () => {}; // can't be dismissed: the app needs the models
 
 /**
  * Blocks the app while the required local models download (first run): Kokoro for the voices and
@@ -17,24 +21,23 @@ export function VoiceDownloadDialog() {
   const { pct, loaded, total, error, parts = [] } = status;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-labelledby="models-dl-title">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-elevated p-6">
+    // z-[60] stacking context: sits above another open dialog (Dialog's Scrim is z-50).
+    <div className="fixed z-[60]">
+      <Dialog onClose={stay} labelledBy="models-dl-title">
         <h2 id="models-dl-title" className="text-base font-semibold">{t("voiceDl.title")}</h2>
         {error ? (
           <>
-            <p className="mt-1.5 text-sm text-red-300">{t("voiceDl.failed", { error })}</p>
-            <button onClick={() => void initKokoro()} className="mt-4 w-full rounded-lg bg-accent py-2 text-sm font-medium text-white">
+            <p className="mt-1.5 text-sm text-error">{t("voiceDl.failed", { error })}</p>
+            <Button onClick={() => void initKokoro()} className="mt-4 w-full">
               {t("common.tryAgain")}
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{t("voiceDl.info")}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-fg-subtle">{t("voiceDl.info")}</p>
 
-            <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="mt-2 flex justify-between text-xs tabular-nums text-zinc-400">
+            <ProgressBar value={pct / 100} aria-label={t("voiceDl.title")} className="mt-5" />
+            <div className="mt-2 flex justify-between text-xs tabular-nums text-fg-subtle">
               <span>{total ? t("voiceDl.progress", { loaded: mb(loaded), total: mb(total) }) : t("voiceDl.connecting")}</span>
               <span>{pct}%</span>
             </div>
@@ -43,13 +46,13 @@ export function VoiceDownloadDialog() {
               <ul className="mt-4 space-y-2 border-t border-line pt-4 text-xs">
                 {parts.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3">
-                    <span className="text-zinc-300">{t(p.id === "kokoro" ? "voiceDl.kokoro" : "voiceDl.whisper")}</span>
+                    <span className="text-fg-muted">{t(p.id === "kokoro" ? "voiceDl.kokoro" : "voiceDl.whisper")}</span>
                     {p.downloaded ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-300">
+                      <span className="inline-flex items-center gap-1 text-correct">
                         <Check className="h-3.5 w-3.5" /> {t("voiceDl.ready")}
                       </span>
                     ) : (
-                      <span className="tabular-nums text-zinc-500">{p.total ? t("voiceDl.progress", { loaded: mb(p.loaded), total: mb(p.total) }) : t("voiceDl.connecting")}</span>
+                      <span className="tabular-nums text-fg-faint">{p.total ? t("voiceDl.progress", { loaded: mb(p.loaded), total: mb(p.total) }) : t("voiceDl.connecting")}</span>
                     )}
                   </li>
                 ))}
@@ -57,7 +60,7 @@ export function VoiceDownloadDialog() {
             )}
           </>
         )}
-      </div>
+      </Dialog>
     </div>
   );
 }

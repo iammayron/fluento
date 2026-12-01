@@ -121,7 +121,6 @@ export async function recheckTurn(studentId: string, note: { text?: string; audi
     if (text) form.append("context", text);
     form.append("teacherId", teacherId);
     form.append("level", level);
-    form.append("tts", "none");
     form.append("only", "evaluation");
     // What was understood before the note: words the note corrects become pronunciation marks.
     const heard = msg.heardTranscript || msg.rawTranscript || msg.liveTranscript;
@@ -171,7 +170,6 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
     form.append("audio", wav, wav.type === "audio/wav" ? "turn.wav" : "turn");
     form.append("teacherId", teacherId);
     form.append("level", level);
-    form.append("tts", useChat.getState().ttsProvider);
     form.append("history", JSON.stringify(history));
 
     let evaluated = false;

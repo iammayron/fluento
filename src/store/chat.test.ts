@@ -38,14 +38,23 @@ beforeEach(() => localStorage.clear());
 
 describe("rehydrate", () => {
   it("keeps defaults for fields an old save doesn't have", async () => {
-    // An early save: no playbackRate, uiLang, micId, speakerId, showTranslations, ttsProvider or placement.
+    // An early save: no playbackRate, uiLang, micId, speakerId, showTranslations or placement.
     localStorage.setItem(
       KEY,
       JSON.stringify({ state: { activeTeacher: "ana", level: "advanced", autoPlay: false, sessions: [], activeSessionId: null }, version: 0 }),
     );
     const s = (await load()).getState();
     expect(s).toMatchObject({ activeTeacher: "ana", level: "advanced", autoPlay: false });
-    expect(s).toMatchObject({ playbackRate: 1, uiLang: "pt", micId: "", speakerId: "", showTranslations: false, ttsProvider: "kokoro", placement: null });
+    expect(s).toMatchObject({ playbackRate: 1, uiLang: "pt", micId: "", speakerId: "", showTranslations: false, placement: null });
+  });
+
+  it("loads a save that still has the removed ttsProvider field", async () => {
+    localStorage.setItem(KEY, JSON.stringify({ state: { level: "beginner", ttsProvider: "cloud", sessions: [], activeSessionId: null }, version: 0 }));
+    const s = (await load()).getState();
+    expect(s).toMatchObject({ level: "beginner", sessions: [] });
+    // Not written back: partialize no longer lists it, so the next save drops it.
+    s.setLevel("advanced");
+    expect(JSON.parse(localStorage.getItem(KEY)!).state).not.toHaveProperty("ttsProvider");
   });
 
   it("starts from defaults when the save is corrupt", async () => {

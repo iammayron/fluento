@@ -52,28 +52,8 @@ describe("validateTeacher", () => {
     expect(t.id).toBe("ana");
   });
 
-  it.each([
-    [5, 1.3],
-    [0.1, 0.7],
-    [1.1, 1.1],
-    ["abc", 1],
-    [0, 1],
-    [undefined, 1],
-  ])("clamps speakingRate %j to %j", (speakingRate, want) => {
-    expect(ok({ ...valid, voice: { speakingRate } }).voice.speakingRate).toBe(want);
-  });
-
-  it.each([
-    [50, 10],
-    [-50, -10],
-    [3, 3],
-    ["x", 0],
-  ])("clamps pitch %j to %j", (pitch, want) => {
-    expect(ok({ ...valid, voice: { pitch } }).voice.pitch).toBe(want);
-  });
-
-  it("whitelists the language code and defaults the voice name", () => {
-    expect(ok({ ...valid, voice: { languageCode: "en-GB" } }).voice).toMatchObject({ languageCode: "en-GB", name: "en-US-Neural2-F" });
+  it("whitelists the speech language code and drops the old Cloud voice fields", () => {
+    expect(ok({ ...valid, voice: { languageCode: "en-GB", name: "en-GB-Neural2-A", speakingRate: 1.1, pitch: 2 } }).voice).toEqual({ languageCode: "en-GB" });
     expect(ok({ ...valid, voice: { languageCode: "pt-BR" } }).voice.languageCode).toBe("en-US");
   });
 
