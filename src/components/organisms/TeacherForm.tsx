@@ -3,40 +3,32 @@ import { useState } from "react";
 import { Sparkles, Trash2 } from "lucide-react";
 import { ACCENTS, COUNTRIES, KOKORO_VOICES, TEACHER_COLORS, blankTeacher, validateTeacher, type Teacher } from "@/config/teachers";
 import { tMaybe, useT, type Key } from "@/i18n";
-import { base64ToBlob } from "@/lib/audioStore";
+import { postJson } from "@/lib/apiClient";
 import { createTeacher, deleteTeacher, updateTeacher } from "@/lib/teachersClient";
-import type { TtsPayload } from "@/lib/types";
+import { fetchTts } from "@/lib/ttsClient";
 import { useChat } from "@/store/chat";
 import { usePlayer } from "@/store/player";
 import type { AssistantPatch } from "@/lib/teacherAssistant";
 import { Avatar } from "@/components/atoms/Avatar";
-import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
-import { TeacherAssistant } from "./TeacherAssistant";
+import { Button } from "@/components/atoms/Button";
+import { Input } from "@/components/atoms/Input";
 import { PlayButton } from "@/components/atoms/PlayButton";
-
-const input =
-  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-indigo-500";
+import { Select } from "@/components/atoms/Select";
+import { Textarea } from "@/components/atoms/Textarea";
+import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
+import { Field } from "@/components/molecules/Field";
+import { TeacherAssistant } from "./TeacherAssistant";
 
 /** Settings-page section: title and description on the left, fields on the right (stacked on mobile). */
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-4 border-b border-line py-8 first:pt-2 md:grid-cols-3 md:gap-8">
       <div>
-        <h2 className="text-sm font-semibold text-zinc-100">{title}</h2>
-        <p className="mt-1 text-xs leading-relaxed text-zinc-500">{description}</p>
+        <h2 className="text-sm font-semibold text-fg">{title}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-fg-faint">{description}</p>
       </div>
       <div className="space-y-4 md:col-span-2">{children}</div>
     </section>
-  );
-}
-
-function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
-  return (
-    <label className={`block ${className}`}>
-      <span className="mb-1 block text-xs font-medium text-zinc-300">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-[11px] leading-snug text-zinc-500">{hint}</span>}
-    </label>
   );
 }
 
@@ -105,14 +97,7 @@ export function TeacherForm({
     setGenerating(true);
     setError("");
     try {
-      const res = await fetch("/api/avatars", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...t, appearance }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ? tMaybe(body.error) : tr("form.photoFailed"));
-      set({ avatarUrl: body.url });
+      set({ avatarUrl: (await postJson<{ url: string }>("/api/avatars", { ...t, appearance }, "form.photoFailed")).url });
     } catch (e) {
       setError(e instanceof Error ? e.message : tr("form.photoFailed"));
     } finally {
@@ -154,16 +139,10 @@ export function TeacherForm({
   };
 
   const previewText = `Hi! I'm ${t.name || "your new teacher"}${t.city ? `, from ${t.city}` : ""}. It's really nice to meet you.`;
-  const preview = async () => {
-    const res = await fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ draft: t, text: previewText.slice(0, 600), provider: "kokoro" }),
-    });
-    if (!res.ok) throw new Error("preview failed");
-    const p = (await res.json()) as TtsPayload;
-    return { kind: "url" as const, url: URL.createObjectURL(base64ToBlob(p.audioBase64, p.mimeType)) };
-  };
+  const preview = async () => ({
+    kind: "url" as const,
+    url: URL.createObjectURL(await fetchTts({ draft: t, text: previewText.slice(0, 600) })),
+  });
 
   return (
     // With the assistant drawer open, leave room to scroll every field above it.
@@ -171,10 +150,10 @@ export function TeacherForm({
       <Section title={tr("form.identity")} description={tr("form.identityDesc")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("form.name")}>
-            <input className={input} value={t.name} onChange={(e) => set({ name: e.target.value })} placeholder="Liam" />
+            <Input value={t.name} onChange={(e) => set({ name: e.target.value })} placeholder="Liam" />
           </Field>
           <Field label={tr("form.accent")} hint={tr("form.accentHint")}>
-            <select className={input} value={t.accent} onChange={(e) => set({ accent: e.target.value })}>
+            <Select value={t.accent} onChange={(e) => set({ accent: e.target.value })}>
               <option value="" disabled>
                 {tr("form.choose")}
               </option>
@@ -183,13 +162,13 @@ export function TeacherForm({
                   {a.code} · {tr(`accent.${a.code}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={tr("form.city")}>
-            <input className={input} value={t.city} onChange={(e) => set({ city: e.target.value })} placeholder="Vancouver" />
+            <Input value={t.city} onChange={(e) => set({ city: e.target.value })} placeholder="Vancouver" />
           </Field>
           <Field label={tr("form.country")}>
-            <select className={input} value={t.country} onChange={(e) => set({ country: e.target.value })}>
+            <Select value={t.country} onChange={(e) => set({ country: e.target.value })}>
               <option value="" disabled>
                 {tr("form.choose")}
               </option>
@@ -198,31 +177,30 @@ export function TeacherForm({
                   {tr(`country.${c.value}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={tr("form.vibe")} hint={tr("form.vibeHint")}>
-            <input className={input} value={t.vibe} onChange={(e) => set({ vibe: e.target.value })} />
+            <Input value={t.vibe} onChange={(e) => set({ vibe: e.target.value })} />
           </Field>
           <Field label={tr("form.tagline")}>
-            <input className={input} value={t.tagline} onChange={(e) => set({ tagline: e.target.value })} placeholder="Kayak guide in Vancouver" />
+            <Input value={t.tagline} onChange={(e) => set({ tagline: e.target.value })} placeholder="Kayak guide in Vancouver" />
           </Field>
         </div>
       </Section>
 
       <Section title={tr("form.personalitySection")} description={tr("form.personalityDesc")}>
         <Field label={tr("form.backstory")} hint={tr("form.backstoryHint")}>
-          <textarea className={`${input} min-h-24`} value={t.backstory} onChange={(e) => set({ backstory: e.target.value })} />
+          <Textarea className="min-h-24" value={t.backstory} onChange={(e) => set({ backstory: e.target.value })} />
         </Field>
         <Field label={tr("form.personality")} hint={tr("form.personalityHint")}>
-          <textarea className={`${input} min-h-32`} value={t.personality} onChange={(e) => set({ personality: e.target.value })} />
+          <Textarea className="min-h-32" value={t.personality} onChange={(e) => set({ personality: e.target.value })} />
         </Field>
       </Section>
 
       <Section title={tr("form.voice")} description={tr("form.voiceDesc")}>
         <Field label={tr("form.voiceKokoro")}>
           <div className="flex items-center gap-2">
-            <select
-              className={input}
+            <Select
               value={t.localVoice.kokoro}
               onChange={(e) => {
                 set({ localVoice: { ...t.localVoice, kokoro: e.target.value } });
@@ -234,7 +212,7 @@ export function TeacherForm({
                   {voiceLabel(v)}
                 </option>
               ))}
-            </select>
+            </Select>
             <PlayButton audioId={`preview:${t.localVoice.kokoro}:${previewText}`} label={tr("play.listen")} resolveUrl={preview} />
           </div>
         </Field>
@@ -244,20 +222,15 @@ export function TeacherForm({
         <div className="flex items-start gap-4">
           <Avatar teacher={{ ...t, name: t.name || "?" }} size={88} />
           <div className="min-w-0 flex-1 space-y-2">
-            <input className={input} value={appearance} onChange={(e) => setAppearance(e.target.value)} placeholder={tr("form.appearancePlaceholder")} />
+            <Input value={appearance} onChange={(e) => setAppearance(e.target.value)} placeholder={tr("form.appearancePlaceholder")} />
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={generatePhoto}
-                disabled={generating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs text-zinc-200 transition hover:bg-white/5 disabled:opacity-50"
-              >
+              <Button variant="secondary" size="sm" onClick={generatePhoto} disabled={generating}>
                 <Sparkles className="h-3.5 w-3.5" /> {generating ? tr("form.generating") : t.avatarUrl ? tr("form.regenPhoto") : tr("form.genPhoto")}
-              </button>
+              </Button>
               {t.avatarUrl && (
-                <button type="button" onClick={() => set({ avatarUrl: undefined })} className="rounded-lg px-3 py-1.5 text-xs text-zinc-400 transition hover:bg-white/5">
+                <Button variant="ghost" size="sm" onClick={() => set({ avatarUrl: undefined })}>
                   {tr("form.removePhoto")}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -297,18 +270,18 @@ export function TeacherForm({
               onClick={() => setConfirming(true)}
               disabled={lastOne}
               title={lastOne ? tr("form.keepOne") : undefined}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-rose-300 transition hover:bg-rose-500/10 disabled:opacity-30"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-error transition hover:bg-error/10 disabled:opacity-50"
             >
               <Trash2 className="h-4 w-4" /> {tr("form.deleteTeacher")}
             </button>
           )}
-          <p className="mr-auto text-sm text-rose-300">{error}</p>
-          <button onClick={onDone} className="rounded-lg border border-line px-4 py-2 text-sm text-zinc-300 transition hover:bg-white/5">
+          <p className="mr-auto text-sm text-error">{error}</p>
+          <Button variant="secondary" onClick={onDone}>
             {tr("common.cancel")}
-          </button>
-          <button onClick={save} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50">
+          </Button>
+          <Button onClick={save} disabled={saving}>
             {saving ? tr("form.saving") : initial ? tr("form.saveChanges") : tr("form.create")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

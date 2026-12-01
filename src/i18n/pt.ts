@@ -234,6 +234,7 @@ export const pt = {
   "assistant.chatLang": "Idioma do chat",
   "assistant.close": "Fechar assistente",
   "assistant.send": "Enviar",
+  "assistant.failed": "O assistente não respondeu.",
   // Teachers page
   "teachers.loadError": "Não foi possível carregar os professores.",
   "teachers.back": "Voltar para o chat",
