@@ -6,7 +6,7 @@ Voice-first English practice for Brazilian Portuguese speakers. Next.js 15 (App 
 
 - `npm run db:up` — Postgres (:5433) + S3 (:9010) in Docker for `npm run dev`; migrations apply on server start (`src/instrumentation.ts`), `npm run db:generate` after a schema change
 - `npm run dev` — dev server on :3000 (first run downloads Kokoro ~325 MB + Whisper ~136 MB into `models/`)
-- `npm run docker:up` — the whole stack (app image + Postgres + S3) from `.env.local` on :3000. Production: Openship on `friday` deploys `docker-compose.yml` from `main` to fluento.mayronalves.com
+- `npm run docker:up` — the whole stack (app image + Postgres + S3) from `.env.local` on :3000. Production: Openship on `friday` (project `proj_5dCGQga1bsbvtfIn`) deploys `docker-compose.yml` from `main`. Host ports come from its env (`APP_PORT=20106`, `POSTGRES_HOST_PORT=25433`, `S3_*_HOST_PORT=29010/29011`; 3000 and 5433 are taken there). Public traffic: Cloudflare Tunnel on friday (`~/docker/cloudflared/.cloudflared/config.yml`, `fluento.mayronalves.com → 127.0.0.1:20106`), not Openship's edge. A compose change needs "Review Compose changes → Apply & deploy" in the Openship dashboard
 - `npm run typecheck` — `tsc --noEmit`, ~1.5 s
 - `npm test` — Vitest (co-located `*.test.ts(x)`; jsdom per file via `// @vitest-environment jsdom`). `npm run test:watch` while iterating.
 - `npm run check` — typecheck + tests. **The gate**: no lint, no formatter, no CI.
