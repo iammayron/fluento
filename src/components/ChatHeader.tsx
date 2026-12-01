@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Gauge, Menu } from "lucide-react";
 import { useChat, useTeacher } from "@/store/chat";
 import { useT } from "@/i18n";
-import { Avatar } from "./Avatar";
-import { Toggle } from "./Toggle";
+import { Avatar } from "@/components/atoms/Avatar";
+import { Toggle } from "@/components/atoms/Toggle";
 
 export function ChatHeader() {
   const { activeTeacher, autoPlay, setAutoPlay, showTranslations, setShowTranslations, setSidebarOpen } = useChat();

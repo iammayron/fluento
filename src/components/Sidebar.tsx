@@ -6,7 +6,7 @@ import { useT, type T } from "@/i18n";
 import { usePlayer } from "@/store/player";
 import { useChat, type StudentMessage } from "@/store/chat";
 import { newConversation, openTeacher } from "@/lib/turn";
-import { Avatar } from "./Avatar";
+import { Avatar } from "@/components/atoms/Avatar";
 import { SettingsDialog } from "./SettingsDialog";
 
 export function Sidebar() {

@@ -6,9 +6,9 @@ import type { TeacherId } from "@/config/teachers";
 import { getTtsSource } from "@/lib/ttsClient";
 import { teacherAudioId } from "@/lib/turn";
 import { useChat, useTeacher, type TeacherMessage } from "@/store/chat";
-import { Avatar } from "./Avatar";
-import { Karaoke } from "./Karaoke";
-import { PlayButton } from "./PlayButton";
+import { Avatar } from "@/components/atoms/Avatar";
+import { Karaoke } from "@/components/atoms/Karaoke";
+import { PlayButton } from "@/components/atoms/PlayButton";
 import { useT } from "@/i18n";
 
 export function TeacherBubble({ msg, teacherId }: { msg: TeacherMessage; teacherId: TeacherId }) {

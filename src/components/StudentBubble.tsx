@@ -8,7 +8,7 @@ import { getTtsSource } from "@/lib/ttsClient";
 import { useChat, type StudentMessage } from "@/store/chat";
 import { ContextNote } from "./ContextNote";
 import { DiffTranscript } from "./DiffTranscript";
-import { PlayButton } from "./PlayButton";
+import { PlayButton } from "@/components/atoms/PlayButton";
 import { useT } from "@/i18n";
 
 function Shimmer() {
