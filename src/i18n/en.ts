@@ -230,6 +230,7 @@ export const en: Record<Key, string> = {
   "assistant.chatLang": "Chat language",
   "assistant.close": "Close assistant",
   "assistant.send": "Send",
+  "assistant.failed": "The assistant didn't answer.",
   // Teachers page
   "teachers.loadError": "Couldn't load the teachers.",
   "teachers.back": "Back to the chat",

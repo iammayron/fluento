@@ -1,8 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Loader2, Save, Send, Sparkles, X } from "lucide-react";
+import { ImagePlus, Save, Send, Sparkles, X } from "lucide-react";
 import type { AssistantLang, AssistantPatch } from "@/lib/teacherAssistant";
+import { postJson } from "@/lib/apiClient";
 import { useT } from "@/i18n";
+import { Button } from "@/components/atoms/Button";
+import { Card } from "@/components/atoms/Card";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Textarea } from "@/components/atoms/Textarea";
+import { SegmentedControl } from "@/components/molecules/SegmentedControl";
 
 type Msg = { role: "assistant" | "user"; text: string; changed?: (keyof AssistantPatch)[] };
 
@@ -103,20 +110,18 @@ export function TeacherAssistant(props: {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/teachers/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang, messages: history.map(({ role, text }) => ({ role, text })), draft: props.draft }),
-        signal: AbortSignal.timeout(45_000),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error);
-      const patch = (body.patch ?? {}) as AssistantPatch;
+      const body = await postJson<{ patch?: AssistantPatch; ready?: boolean; reply: string }>(
+        "/api/teachers/assistant",
+        { lang, messages: history.map(({ role, text }) => ({ role, text })), draft: props.draft },
+        "assistant.failed",
+        { signal: AbortSignal.timeout(45_000) },
+      );
+      const patch = body.patch ?? {};
       props.onPatch(patch);
       setReady(!!body.ready);
       setMessages([...history, { role: "assistant", text: body.reply, changed: Object.keys(patch) as (keyof AssistantPatch)[] }]);
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : lang === "en" ? "The assistant didn't answer." : "O assistente não respondeu.");
+      setError(e instanceof Error && e.message ? e.message : tr("assistant.failed"));
     } finally {
       setBusy(false);
     }
@@ -134,61 +139,59 @@ export function TeacherAssistant(props: {
   return (
     // Bottom drawer, sitting just above the form's save bar (h-16), so the form stays visible above it.
     <aside
-      className="fixed inset-x-0 bottom-16 z-30 mx-auto flex h-[min(60vh,520px)] max-w-3xl flex-col rounded-t-2xl border border-b-0 border-line bg-panel shadow-[0_-20px_60px_-15px_rgba(0,0,0,0.7)] sm:inset-x-4"
+      className="fixed inset-x-0 bottom-16 z-30 mx-auto flex h-[min(60vh,520px)] max-w-3xl flex-col rounded-t-2xl border border-b-0 border-line bg-panel shadow-2xl shadow-black/60 sm:inset-x-4"
       aria-label={t.title(!!props.editingName)}
     >
       <div className="flex justify-center pt-2" aria-hidden>
         <span className="h-1 w-10 rounded-full bg-white/15" />
       </div>
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
-        <Sparkles className="h-4 w-4 text-indigo-300" aria-hidden />
+        <Sparkles className="h-4 w-4 text-accent-fg" aria-hidden />
         <span className="text-sm font-semibold">{t.title(!!props.editingName)}</span>
         {/* Language can change only before the first answer: switching mid-conversation would mix languages. */}
         {lang && !messages.some((m) => m.role === "user") && (
-          <div role="group" aria-label={tr("assistant.chatLang")} className="ml-auto flex rounded-full border border-line p-0.5">
-            {(["pt", "en"] as const).map((l) => (
-              <button
-                key={l}
-                onClick={() => chooseLang(l)}
-                aria-pressed={lang === l}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium uppercase transition ${lang === l ? "bg-accent text-white" : "text-zinc-400 hover:text-zinc-200"}`}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            aria-label={tr("assistant.chatLang")}
+            className="ml-auto"
+            options={[
+              { value: "pt", label: "PT" },
+              { value: "en", label: "EN" },
+            ]}
+            value={lang}
+            onChange={chooseLang}
+          />
         )}
-        <button onClick={props.onClose} aria-label={tr("assistant.close")} className={`${lang && !messages.some((m) => m.role === "user") ? "" : "ml-auto"} rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/5 hover:text-zinc-100`}>
+        <IconButton onClick={props.onClose} aria-label={tr("assistant.close")} className={lang && !messages.some((m) => m.role === "user") ? "" : "ml-auto"}>
           <X className="h-4 w-4" />
-        </button>
+        </IconButton>
       </header>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {!lang && (
-          <div className="rounded-2xl border border-line bg-elevated p-4 text-center">
-            <p className="text-sm text-zinc-200">Em que idioma você quer conversar?</p>
-            <p className="mt-0.5 text-xs text-zinc-500">Which language do you want to chat in?</p>
+          <Card className="p-4 text-center">
+            <p className="text-sm text-fg">Em que idioma você quer conversar?</p>
+            <p className="mt-0.5 text-xs text-fg-faint">Which language do you want to chat in?</p>
             <div className="mt-3 flex justify-center gap-2">
-              <button onClick={() => chooseLang("pt")} className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-white transition hover:bg-indigo-500">
+              <Button pill onClick={() => chooseLang("pt")}>
                 Português
-              </button>
-              <button onClick={() => chooseLang("en")} className="rounded-full border border-line px-4 py-1.5 text-sm text-zinc-200 transition hover:bg-white/5">
+              </Button>
+              <Button pill variant="secondary" onClick={() => chooseLang("en")}>
                 English
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         )}
 
         {messages.map((m, i) => (
           <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
             <div
               className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                m.role === "user" ? "rounded-br-md bg-accent text-white" : "rounded-tl-md border border-line bg-elevated text-zinc-200"
+                m.role === "user" ? "rounded-br-md bg-accent text-white" : "rounded-tl-md border border-line bg-elevated text-fg"
               }`}
             >
               {m.text}
               {m.changed && m.changed.length > 0 && (
-                <p className="mt-2 border-t border-line pt-1.5 text-[11px] text-emerald-300">
+                <p className="mt-2 border-t border-line pt-1.5 text-2xs text-correct">
                   {t.updated}: {m.changed.map((k) => FIELD_LABELS[lang ?? "pt"][k]).join(", ")}
                 </p>
               )}
@@ -197,14 +200,14 @@ export function TeacherAssistant(props: {
         ))}
 
         {busy && (
-          <div className="flex items-center gap-2 text-xs text-zinc-500">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t.thinking}
+          <div className="flex items-center gap-2 text-xs text-fg-faint">
+            <Spinner /> {t.thinking}
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 text-xs text-rose-300">
+          <div className="flex items-center gap-2 text-xs text-error">
             {error}
-            <button onClick={() => void request(messages)} className="rounded-full border border-rose-400/40 px-2.5 py-0.5 text-rose-200 hover:bg-rose-500/10">
+            <button onClick={() => void request(messages)} className="rounded-full border border-error/40 px-2.5 py-0.5 text-error hover:bg-error/10">
               {t.retry}
             </button>
           </div>
@@ -213,21 +216,13 @@ export function TeacherAssistant(props: {
         {ready && !busy && (
           <div className="flex flex-wrap gap-2 pt-1">
             {!props.hasPhoto && (
-              <button
-                onClick={props.onGeneratePhoto}
-                disabled={props.generating}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-zinc-200 transition hover:bg-white/5 disabled:opacity-50"
-              >
-                {props.generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />} {t.photo}
-              </button>
+              <Button variant="secondary" size="sm" pill onClick={props.onGeneratePhoto} disabled={props.generating}>
+                {props.generating ? <Spinner /> : <ImagePlus className="h-3.5 w-3.5" />} {t.photo}
+              </Button>
             )}
-            <button
-              onClick={props.onSave}
-              disabled={props.saving}
-              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
-            >
+            <Button size="sm" pill onClick={props.onSave} disabled={props.saving}>
               <Save className="h-3.5 w-3.5" /> {t.save}
-            </button>
+            </Button>
           </div>
         )}
         <div ref={bottom} />
@@ -236,7 +231,7 @@ export function TeacherAssistant(props: {
       {lang && (
         <div className="shrink-0 border-t border-line p-3">
           <div className="flex items-end gap-2">
-            <textarea
+            <Textarea
               autoFocus
               rows={2}
               value={input}
@@ -248,13 +243,13 @@ export function TeacherAssistant(props: {
                 }
               }}
               placeholder={t.placeholder}
-              className="min-h-11 flex-1 resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-indigo-500"
+              className="min-h-11 flex-1 resize-none"
             />
-            <button onClick={send} disabled={busy || !input.trim()} aria-label={tr("assistant.send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-white transition hover:bg-indigo-500 disabled:opacity-30">
+            <button onClick={send} disabled={busy || !input.trim()} aria-label={tr("assistant.send")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-white transition hover:bg-accent-hover disabled:opacity-50">
               <Send className="h-4 w-4" />
             </button>
           </div>
-          <p className="mt-1.5 hidden text-[10px] text-zinc-600 sm:block">{t.hint}</p>
+          <p className="mt-1.5 hidden text-3xs text-fg-faint sm:block">{t.hint}</p>
         </div>
       )}
     </aside>
