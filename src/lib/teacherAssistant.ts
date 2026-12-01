@@ -1,7 +1,7 @@
 import "server-only";
 import { Type, type Schema } from "@google/genai";
 import { ACCENTS, COUNTRIES, KOKORO_VOICES, kokoroVoiceLabel } from "@/config/teachers";
-import { getGemini } from "./gemini";
+import { generate } from "./gemini";
 
 export type AssistantLang = "pt" | "en";
 
@@ -97,8 +97,7 @@ export async function assistantTurn(opts: {
   draft: AssistantPatch;
 }): Promise<AssistantTurn> {
   const transcript = opts.messages.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.text}`).join("\n");
-  const res = await getGemini().models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  const res = await generate({
     contents: [
       {
         role: "user",
@@ -183,8 +182,7 @@ const reconcileSchema: Schema = {
  */
 async function reconcile(merged: AssistantPatch, request: string): Promise<AssistantPatch> {
   try {
-    const res = await getGemini().models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    const res = await generate({
       contents: [
         {
           role: "user",

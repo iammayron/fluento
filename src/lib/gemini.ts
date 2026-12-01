@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type GenerateContentParameters } from "@google/genai";
 import type { Level, Teacher } from "@/config/teachers";
 import { CEFRS, PLACEMENT_QUESTIONS, cefrToLevel, type Cefr, type PlacementAnswerNote, type PlacementResult } from "@/config/placement";
 import { evaluationSchema, greetingSchema, placementAnswerSchema, placementSchema, quickReplySchema, wordInfoSchema } from "./geminiSchema";
@@ -22,6 +22,28 @@ function getClient() {
   return client;
 }
 
+/** Text models in order: GEMINI_MODEL, then GEMINI_FALLBACK_MODELS (comma-separated). */
+export function geminiModels(env: Record<string, string | undefined> = process.env): string[] {
+  const list = [env.GEMINI_MODEL || "gemini-3.8-flash", ...(env.GEMINI_FALLBACK_MODELS || "gemini-3.7-flash,gemini-3.5-flash,gemini-3.5-flash-lite").split(",")];
+  return [...new Set(list.map((m) => m.trim()).filter(Boolean))];
+}
+
+/** Overloaded (503), rate-limited (429) or retired (404): worth trying the next model. Anything else is our bug. */
+const tryNextModel = (e: unknown) => [503, 429, 404].includes((e as { status?: number }).status ?? 0);
+
+/** generateContent over the model chain: moves to the next model only when one is overloaded, rate-limited or retired. */
+export async function generate(params: Omit<GenerateContentParameters, "model">) {
+  const models = geminiModels();
+  for (let i = 0; ; i++) {
+    try {
+      return await getClient().models.generateContent({ ...params, model: models[i] });
+    } catch (e) {
+      if (i === models.length - 1 || !tryNextModel(e)) throw e;
+      console.warn(`[gemini] ${models[i]} unavailable (${(e as { status?: number }).status}), trying ${models[i + 1]}`);
+    }
+  }
+}
+
 /** Gemini rejects codec params in MIME types ("audio/webm;codecs=opus"). */
 function normalizeMime(mime: string): string {
   return (mime.split(";")[0] || "audio/wav").trim().toLowerCase();
@@ -38,12 +60,10 @@ export async function evaluateAudio(opts: {
   /** Language of the explanations (the app language). */
   lang?: ExplainLang;
 }): Promise<Evaluation> {
-  const ai = getClient();
   const budget = Number(process.env.GEMINI_THINKING_BUDGET ?? 512);
 
   const call = () =>
-    ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    generate({
       contents: [
         {
           role: "user",
@@ -95,8 +115,7 @@ export async function quickReply(opts: { audio: Buffer; mimeType: string; teache
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await getClient().models.generateContent({
-        model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+      const res = await generate({
         contents: [
           {
             role: "user",
@@ -134,8 +153,7 @@ const EXAMINER = `You are an experienced English placement examiner (CEFR) for n
  */
 export async function assessPlacementAnswer(index: number, audio: { data: Buffer; mimeType: string }): Promise<PlacementAnswerNote> {
   const q = PLACEMENT_QUESTIONS[index];
-  const res = await getClient().models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  const res = await generate({
     contents: [
       {
         role: "user",
@@ -170,8 +188,7 @@ export async function summarizePlacement(notes: (PlacementAnswerNote | null)[], 
       ? `Q${i + 1} (target ${q.target}) "${q.en}"\n  Student said: "${n.transcript}"\n  Answer level: ${n.estimate}\n  Examiner notes: ${n.notes}`
       : `Q${i + 1} (target ${q.target}) "${q.en}"\n  SKIPPED`;
   }).join("\n\n");
-  const res = await getClient().models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  const res = await generate({
     contents: [{ role: "user", parts: [{ text: `Examiner notes for each answer of the spoken placement test (questions get harder, A1 to C1):\n\n${lines}` }] }],
     config: {
       systemInstruction: `${EXAMINER}
@@ -209,8 +226,7 @@ const GREETING_TOPICS = [
  */
 export async function generateGreeting(teacher: Teacher, level: Level, avoid: string[]): Promise<{ en: string; pt: string }> {
   const topic = GREETING_TOPICS[Math.floor(Math.random() * GREETING_TOPICS.length)];
-  const res = await getClient().models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  const res = await generate({
     contents: [
       {
         role: "user",
@@ -243,8 +259,7 @@ Return "en" (the line) and "pt" (a natural Brazilian Portuguese translation).`,
 
 /** Meaning, synonyms, antonyms and alternatives for a word or phrase, in the context of its sentence. */
 export async function wordInfo(text: string, sentence: string, level: Level, lang: ExplainLang = "pt"): Promise<WordInfo> {
-  const res = await getClient().models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  const res = await generate({
     contents: [
       {
         role: "user",
