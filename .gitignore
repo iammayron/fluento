@@ -12,3 +12,4 @@ data/*
 .claude/settings.local.json
 .claude/*.local.json
 .claude/.check-last
+.openship/
