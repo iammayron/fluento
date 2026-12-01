@@ -48,7 +48,7 @@ Use the `contract-auditor` agent after touching any of these; `/ai-field` and `/
 - `seed-teachers.json` is bundled into the client (`DEFAULT_TEACHERS` in store/chat.ts): no secrets there.
 - `.npmrc` skips onnxruntime-node's CUDA download; keep it. `next.config.mjs` `serverExternalPackages` must keep kokoro-js, @huggingface/transformers, onnxruntime-node.
 - Whisper wants 16 kHz/16-bit mono WAV (client converts in `lib/wav.ts`); anything else silently yields no timings.
-- Env: only `GEMINI_API_KEY` (required), `GEMINI_MODEL`, `GEMINI_THINKING_BUDGET`, `GEMINI_IMAGE_MODEL`. Never read `.env.local`.
+- Env (see `.env.example`): `GEMINI_API_KEY`, `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `S3_*` (required); `GEMINI_MODEL`, `GEMINI_THINKING_BUDGET`, `GEMINI_IMAGE_MODEL` (optional). Never read `.env.local`.
 
 ## Workflow
 
