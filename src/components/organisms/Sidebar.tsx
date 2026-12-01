@@ -125,17 +125,31 @@ export function Sidebar() {
               {placement ? t("sidebar.retakeTest") : t("sidebar.takeTest")}
             </button>
           </div>
-          <Eyebrow className="mb-2 mt-4">{t("sidebar.voice")}</Eyebrow>
-          <p className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-fg-muted">
-            Kokoro
-            {kokoro?.downloaded && <Check className="h-3 w-3 text-correct" aria-label={t("sidebar.modelReady")} />}
-          </p>
-          <Hint>{t("sidebar.kokoroHint")}</Hint>
+          {/* Developer info: only when the app runs on this machine, never for students on the deployed site. */}
+          {isLocalHost() && (
+            <>
+              <Eyebrow className="mb-2 mt-4">{t("sidebar.localModels")}</Eyebrow>
+              <ul className="space-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-fg-muted">
+                {(["kokoro", "whisper"] as const).map((id) => (
+                  <li key={id} className="flex items-center gap-1.5">
+                    {t(`voiceDl.${id}`)}
+                    {(kokoro?.parts?.find((p) => p.id === id)?.downloaded ?? kokoro?.downloaded) && (
+                      <Check className="h-3 w-3 text-correct" aria-label={t("sidebar.modelReady")} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <Hint>{t("sidebar.localModelsHint")}</Hint>
+            </>
+          )}
         </div>
       </aside>
     </>
   );
 }
+
+/** The app is open on this machine (npm run dev / docker:up), not the deployed site. */
+const isLocalHost = () => typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 
 /** "hoje 14:32", "ontem 09:10", or "12/11 18:05" (in the app language). */
 function when(ts: number, t: T): string {
