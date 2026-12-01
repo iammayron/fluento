@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { AppLanguage } from "@/components/AppLanguage";
-import { StopAudioOnNavigate } from "@/components/StopAudioOnNavigate";
+import { AppLanguage } from "@/components/providers/AppLanguage";
+import { StopAudioOnNavigate } from "@/components/providers/StopAudioOnNavigate";
 
 export const metadata: Metadata = {
   title: "Fluento — Inglês por voz",

@@ -7,8 +7,8 @@ description: Add or change a teacher field, accent, country or voice and keep th
 
 1. **Type + validation** — `src/config/teachers.ts`: the `Teacher` interface, and `validateTeacher` (max length, default, `teacher.err.*` key if required). It runs on client and server. New accent/country/voice → `ACCENTS` / `COUNTRIES` / `KOKORO_VOICES`.
 2. **Seed** — `src/config/seed-teachers.json` for the shipped teachers (bundled into the client). Existing user teachers in `data/teachers.json` won't have the field: `validateTeacher` must give it a default. Don't edit `data/` by hand.
-3. **Form** — `src/components/TeacherForm.tsx`: the input, plus `assistantDraft` and `applyPatch` so the AI assistant can read and fill it.
-4. **Assistant** — `src/lib/teacherAssistant.ts`: `AssistantPatch`, `LIMITS` (same max as `validateTeacher`), the response `schema`, and the `systemPrompt` field rules. New accent → `accentFor()` map and `AMERICAN` set if it uses US voices. Field label → `FIELD_LABELS` in `src/components/TeacherAssistant.tsx`.
+3. **Form** — `src/components/organisms/TeacherForm.tsx`: the input, plus `assistantDraft` and `applyPatch` so the AI assistant can read and fill it.
+4. **Assistant** — `src/lib/teacherAssistant.ts`: `AssistantPatch`, `LIMITS` (same max as `validateTeacher`), the response `schema`, and the `systemPrompt` field rules. New accent → `accentFor()` map and `AMERICAN` set if it uses US voices. Field label → `FIELD_LABELS` in `src/components/organisms/TeacherAssistant.tsx`.
 5. **Persona** — if the field should shape how the teacher talks, use it in `src/lib/prompts.ts` `buildPersona`.
 6. **Avatar** — if it affects the portrait, `src/app/api/avatars/route.ts` draft + limit and `src/lib/avatarGen.ts` prompt.
 7. **i18n** — labels/placeholders in `pt.ts` then `en.ts`; `accent.*` / `country.*` keys for new badges.

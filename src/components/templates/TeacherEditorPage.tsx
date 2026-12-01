@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, Sparkles } from "lucide-react";
 import { loadTeachers } from "@/lib/teachersClient";
 import { useChat } from "@/store/chat";
-import { TeacherForm } from "./TeacherForm";
+import { TeacherForm } from "@/components/organisms/TeacherForm";
 import { useT } from "@/i18n";
 
 /** Full-page create (/teachers/new) or edit (/teachers/[id]) screen. */

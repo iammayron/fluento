@@ -5,13 +5,18 @@ Voice-first English practice for Brazilian Portuguese speakers. Next.js 15 (App 
 ## Commands
 
 - `npm run dev` — dev server on :3000 (first run downloads Kokoro ~325 MB + Whisper ~136 MB into `models/`)
-- `npm run typecheck` — `tsc --noEmit`, ~1.5 s. **The only gate**: no lint, no formatter, no tests, no CI.
+- `npm run typecheck` — `tsc --noEmit`, ~1.5 s
+- `npm test` — Vitest (co-located `*.test.ts(x)`; jsdom per file via `// @vitest-environment jsdom`). `npm run test:watch` while iterating.
+- `npm run check` — typecheck + tests. **The gate**: no lint, no formatter, no CI.
 - `npm run build` — production build (slow; run before a release-sized change, not every turn)
 
-A Stop hook runs the type check automatically when `src/` changed.
+Gates: the Stop hook (`.claude/hooks/check-stop.sh`) runs typecheck + tests when `src/`, `test/` or config changed; the git pre-commit hook (`simple-git-hooks`, installed by `npm install`) runs `npm run check`. Test rules: `.claude/rules/tests.md`.
 
 ## Where code lives
 
+- `src/components/` — Atomic Design: `atoms/` → `molecules/` → `organisms/` → `templates/`, plus `providers/` (non-visual). Lower layers never import higher ones. Tokens and rules: `.claude/rules/ui.md`.
+- `src/hooks/` — shared React hooks (`useDismiss`)
+- `src/lib/http.ts` — server route helpers (`readJson`, `readAudio`, `str`, `fail`, `withErrors`, `MAX_AUDIO_BYTES`); `src/lib/apiClient.ts` — client `postJson`/`requestJson` (translates `{error}` via `tMaybe`)
 - `src/app/api/*` — route handlers (all `runtime = "nodejs"`). `chat-turn` is the core.
 - `src/lib/gemini.ts` (calls), `geminiSchema.ts` (structured output), `prompts.ts`, `sanitize.ts` (repairs model output, tags fillers/repeats as `Fluência`)
 - `src/lib/turn.ts` — client side of a turn: reads the NDJSON stream, patches messages in the store
@@ -24,12 +29,12 @@ A Stop hook runs the type check automatically when `src/` changed.
 
 | Rule | Copies |
 |---|---|
-| `ErrorCategory` (pt strings are wire values: `Gramática`, `Pronúncia`, `Vocabulário`, `Sujeito Oculto`, `Fluência`, `Nenhum`) | `lib/types.ts`, `lib/geminiSchema.ts` enum, `lib/sanitize.ts` `CATS`, `lib/prompts.ts`, `components/CorrectionPopover.tsx` `CAT_STYLE`, `i18n/pt.ts` + `en.ts` `category.*` |
-| `DiffType` | `lib/types.ts`, `geminiSchema.ts`, `sanitize.ts` `TYPES`, `prompts.ts`, `components/DiffTranscript.tsx` |
+| `ErrorCategory` (pt strings are wire values: `Gramática`, `Pronúncia`, `Vocabulário`, `Sujeito Oculto`, `Fluência`, `Nenhum`) | `lib/types.ts`, `lib/geminiSchema.ts` enum, `lib/sanitize.ts` `CATS`, `lib/prompts.ts`, `components/organisms/CorrectionPopover.tsx` `CAT_STYLE`, `i18n/pt.ts` + `en.ts` `category.*` |
+| `DiffType` | `lib/types.ts`, `geminiSchema.ts`, `sanitize.ts` `TYPES`, `prompts.ts`, `components/organisms/DiffTranscript.tsx` |
 | `Evaluation` / `QuickReply` / `WordInfo` / placement shapes | `lib/types.ts` (or `gemini.ts` `QuickReply`) ↔ `geminiSchema.ts` ↔ `sanitize.ts` / route cleaners ↔ prompt text in `prompts.ts` / `gemini.ts` |
 | `TurnEvent` (NDJSON `reply` \| `evaluation` \| `timings` \| `error`) | `lib/types.ts`, emitted by `app/api/chat-turn/route.ts`, consumed by `lib/turn.ts` |
-| Teacher field limits (name 40, city 60, vibe 60, tagline 80, backstory 800, personality 2000, appearance 300) | `config/teachers.ts` `validateTeacher`, `lib/teacherAssistant.ts` `LIMITS` + schema, `app/api/avatars/route.ts`, `components/TeacherForm.tsx` `assistantDraft`/`applyPatch`, `components/TeacherAssistant.tsx` `FIELD_LABELS` |
-| Max audio 10 MB | `api/chat-turn/route.ts`, `api/placement/answer/route.ts` |
+| Teacher field limits (name 40, city 60, vibe 60, tagline 80, backstory 800, personality 2000, appearance 300) | `config/teachers.ts` `validateTeacher`, `lib/teacherAssistant.ts` `LIMITS` + schema, `app/api/avatars/route.ts`, `components/organisms/TeacherForm.tsx` `assistantDraft`/`applyPatch`, `components/organisms/TeacherAssistant.tsx` `FIELD_LABELS` |
+| Max audio 10 MB | `lib/http.ts` `MAX_AUDIO_BYTES` (one copy, used by chat-turn and placement/answer) |
 
 Use the `contract-auditor` agent after touching any of these; `/ai-field` and `/teacher-field` are the playbooks.
 
