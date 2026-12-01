@@ -1,14 +1,9 @@
 "use client";
 import type { Teacher, TeacherId } from "@/config/teachers";
 import { useChat } from "@/store/chat";
-import { t, tMaybe } from "@/i18n";
+import { requestJson } from "./apiClient";
 
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ? tMaybe(body.error) : t("teachers.saveError"));
-  return body as T;
-}
+const call = <T>(url: string, init: RequestInit = {}) => requestJson<T>(url, init, "teachers.saveError");
 
 export async function loadTeachers() {
   useChat.getState().setTeachers(await call<Teacher[]>("/api/teachers"));

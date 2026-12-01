@@ -1,5 +1,5 @@
 "use client";
-import type { TeacherId, TtsProvider } from "@/config/teachers";
+import type { Teacher, TeacherId } from "@/config/teachers";
 import { teacherById, useChat } from "@/store/chat";
 import { base64ToBlob, getBlobUrl, saveBlob } from "./audioStore";
 import type { KokoroStatus, TtsPayload } from "./types";
@@ -17,15 +17,23 @@ async function sha(text: string): Promise<string> {
     .join("");
 }
 
-/** Voice id, so changing a teacher's voice never serves stale cached audio. */
-function voiceId(provider: TtsProvider, teacherId: TeacherId) {
-  const t = teacherById(teacherId);
-  return provider === "kokoro" ? t.localVoice.kokoro : `${t.voice.name}:${t.voice.pitch}`;
+/** Cache key includes the voice, so changing a teacher's voice never serves stale audio. ("kokoro" kept: existing cached keys.) */
+async function key(teacherId: TeacherId, text: string, slow: boolean) {
+  return `tts:kokoro:${teacherById(teacherId).localVoice.kokoro}:${slow ? "s" : "n"}:${await sha(text.trim())}`;
 }
 
-/** Cache key includes provider + voice, so switching either never serves stale audio. */
-async function key(provider: TtsProvider, teacherId: TeacherId, text: string, slow: boolean) {
-  return `tts:${provider}:${voiceId(provider, teacherId)}:${slow ? "s" : "n"}:${await sha(text.trim())}`;
+/** Kokoro audio from /api/tts for a saved teacher (`teacherId`) or the editor's unsaved `draft`. Throws on failure. */
+export async function fetchTts(body: { teacherId?: TeacherId; draft?: Teacher; text: string; slow?: boolean }): Promise<Blob> {
+  const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`tts ${res.status}`);
+  const p = (await res.json()) as TtsPayload;
+  return base64ToBlob(p.audioBase64, p.mimeType);
+}
+
+async function status(init?: RequestInit): Promise<KokoroStatus> {
+  const res = await fetch("/api/kokoro", init);
+  if (!res.ok) throw new Error(`kokoro ${res.status}`);
+  return res.json();
 }
 
 let polling = false;
@@ -35,11 +43,11 @@ export async function initKokoro() {
   polling = true;
   const { setKokoro } = useChat.getState();
   try {
-    let s = (await fetch("/api/kokoro", { method: "POST" }).then((r) => r.json())) as KokoroStatus;
+    let s = await status({ method: "POST" });
     setKokoro(s);
     while (!s.downloaded && !s.error) {
       await new Promise((r) => setTimeout(r, 500));
-      s = (await fetch("/api/kokoro").then((r) => r.json())) as KokoroStatus;
+      s = await status();
       setKokoro(s);
     }
   } catch (e) {
@@ -53,33 +61,26 @@ export async function initKokoro() {
 const inflight = new Map<string, Promise<PlaySource>>();
 
 export async function getTtsSource(teacherId: TeacherId, text: string, slow = false): Promise<PlaySource> {
-  const provider = useChat.getState().ttsProvider;
-
-  const k = await key(provider, teacherId, text, slow);
+  const k = await key(teacherId, text, slow);
   const hit = await getBlobUrl(k);
   if (hit) return { kind: "url", url: hit };
 
   let p = inflight.get(k);
   if (!p) {
-    p = synthesize(k, provider, teacherId, text, slow).finally(() => inflight.delete(k));
+    p = synthesize(k, teacherId, text, slow).finally(() => inflight.delete(k));
     inflight.set(k, p);
   }
   return p;
 }
 
-async function synthesize(k: string, provider: TtsProvider, teacherId: TeacherId, text: string, slow: boolean): Promise<PlaySource> {
-  // Kokoro runs on the Next server (model in ./models); Cloud goes to Google. Same route for both.
-  const res = await fetch("/api/tts", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ teacherId, text, slow, provider }),
-  }).catch(() => null);
-  if (!res?.ok) {
-    console.warn(`[tts] ${provider} failed, falling back to browser speech`);
-    return { kind: "speech", teacherId, text, slow };
-  }
-  const payload = (await res.json()) as TtsPayload;
-  await saveBlob(k, base64ToBlob(payload.audioBase64, payload.mimeType));
+async function synthesize(k: string, teacherId: TeacherId, text: string, slow: boolean): Promise<PlaySource> {
+  // Kokoro runs on the Next server (model in ./models).
+  const blob = await fetchTts({ teacherId, text, slow }).catch((e) => {
+    console.warn("[tts] kokoro failed, falling back to browser speech", e);
+    return null;
+  });
+  if (!blob) return { kind: "speech", teacherId, text, slow };
+  await saveBlob(k, blob);
   const url = await getBlobUrl(k);
   return url ? { kind: "url", url } : { kind: "speech", teacherId, text, slow };
 }
@@ -95,7 +96,7 @@ let draining = false;
 /** `first`: jump the queue (e.g. the placement question about to be shown). */
 export function prefetchTts(teacherId: TeacherId, texts: string[], { first = false } = {}) {
   const st = useChat.getState();
-  if (st.ttsProvider === "kokoro" && !st.kokoro?.downloaded) return;
+  if (!st.kokoro?.downloaded) return;
   const items = texts.filter((t) => t.trim()).map((text) => ({ teacherId, text }));
   if (first) queue.unshift(...items);
   else queue.push(...items);
