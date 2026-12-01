@@ -14,7 +14,6 @@ export const pt = {
   "sidebar.kokoroHint": "Modelo local (no seu Mac), voz natural e grátis.",
   "sidebar.closeMenu": "Fechar menu",
   locale: "pt-BR",
-  "sidebar.settings": "Configurações",
   "time.today": "hoje {time}",
   "time.yesterday": "ontem {time}",
   // Levels
@@ -243,6 +242,27 @@ export const pt = {
   "turn.voiceNote": "Nota de voz",
   "turn.analyzeFailed": "Não foi possível analisar seu áudio. Tente novamente.",
   "turn.interrupted": "Interrompido. Use “Corrigir transcrição” para analisar de novo.",
+  // --- account ---
+  "menu.account": "Sua conta",
+  "menu.profile": "Perfil",
+  "menu.memories": "Memórias",
+  "menu.soon": "Em breve",
+  "menu.settings": "Configurações",
+  "menu.logout": "Sair",
+  "menu.backToChat": "Voltar para o chat",
+  "profile.title": "Perfil",
+  "profile.name": "Nome",
+  "profile.email": "E-mail",
+  "profile.fromGoogle": "Esses dados vêm da sua conta Google. Para mudá-los, edite sua conta Google.",
+  "profile.danger": "Zona de perigo",
+  "profile.deleteHint": "Apaga sua conta, conversas, gravações e professores criados. Não dá para desfazer.",
+  "profile.delete": "Excluir conta",
+  "profile.confirmTitle": "Excluir sua conta?",
+  "profile.confirmMessage": "Tudo será apagado para sempre: conversas, gravações e professores. Não dá para desfazer.",
+  "profile.deleteError": "Não foi possível excluir a conta.",
+  "memories.title": "Memórias",
+  "memories.soon": "Em breve",
+  "memories.body": "Seu professor vai lembrar de fatos sobre você (trabalho, hobbies, viagens, o que você está estudando) de uma conversa para outra, e você poderá ver e apagar essas memórias aqui.",
 } as const;
 
 export type Key = keyof typeof pt;

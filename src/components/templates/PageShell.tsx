@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight } from "lucide-react";
+import { UserMenu } from "@/components/organisms/UserMenu";
 
-/** Full page with a sticky header (back arrow, optional breadcrumb, title, actions) over a `max-w-6xl` column. */
+/** Full page with a sticky header (back arrow, optional breadcrumb, title, actions, user menu) over a `max-w-6xl` column. */
 export function PageShell({
   backHref,
   backLabel,
@@ -35,7 +36,10 @@ export function PageShell({
             </>
           )}
           <h1 className="text-sm font-semibold">{title}</h1>
-          {actions && <div className="ml-auto flex items-center gap-3">{actions}</div>}
+          <div className="ml-auto flex items-center gap-3">
+            {actions}
+            <UserMenu />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-8">{children}</main>

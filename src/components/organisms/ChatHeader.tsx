@@ -9,6 +9,7 @@ import { Card } from "@/components/atoms/Card";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Toggle } from "@/components/atoms/Toggle";
 import { SegmentedControl } from "@/components/molecules/SegmentedControl";
+import { UserMenu } from "./UserMenu";
 
 export function ChatHeader() {
   const { activeTeacher, autoPlay, setAutoPlay, showTranslations, setShowTranslations, setSidebarOpen } = useChat();
@@ -30,6 +31,7 @@ export function ChatHeader() {
         <SpeedControl />
         <Toggle checked={autoPlay} onChange={setAutoPlay} label={tr("header.autoPlay")} />
         <Toggle checked={showTranslations} onChange={setShowTranslations} label={tr("header.translations")} />
+        <UserMenu />
       </div>
     </header>
   );

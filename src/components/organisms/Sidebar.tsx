@@ -1,6 +1,5 @@
 "use client";
-import { useState } from "react";
-import { Check, Plus, Settings, Settings2, X } from "lucide-react";
+import { Check, Plus, Settings2, X } from "lucide-react";
 import Link from "next/link";
 import { useT, type T } from "@/i18n";
 import { usePlayer } from "@/store/player";
@@ -14,14 +13,12 @@ import { Hint } from "@/components/atoms/Hint";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Scrim } from "@/components/atoms/Scrim";
 import { TeacherRow } from "@/components/molecules/TeacherRow";
-import { SettingsDialog } from "./SettingsDialog";
 
 export function Sidebar() {
   const { activeTeacher, level, placement, setPlacementOpen, sidebarOpen, setSidebarOpen, kokoro, teachers, sessions, activeSessionId, openSession } = useChat();
   // History: newest activity first; only conversations where the student said something.
   const history = [...sessions].filter((x) => x.messages.some((m) => m.role === "student")).sort((a, b) => b.updatedAt - a.updatedAt);
   const t = useT();
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const choose = (id: typeof activeTeacher) => {
     usePlayer.getState().stop();
@@ -134,12 +131,8 @@ export function Sidebar() {
             {kokoro?.downloaded && <Check className="h-3 w-3 text-correct" aria-label={t("sidebar.modelReady")} />}
           </p>
           <Hint>{t("sidebar.kokoroHint")}</Hint>
-          <Button variant="secondary" onClick={() => setSettingsOpen(true)} className="mt-4 w-full">
-            <Settings className="h-3.5 w-3.5" /> {t("sidebar.settings")}
-          </Button>
         </div>
       </aside>
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </>
   );
 }
