@@ -123,6 +123,9 @@ export async function recheckTurn(studentId: string, note: { text?: string; audi
     form.append("level", level);
     form.append("tts", "none");
     form.append("only", "evaluation");
+    // What was understood before the note: words the note corrects become pronunciation marks.
+    const heard = msg.heardTranscript || msg.rawTranscript || msg.liveTranscript;
+    if (heard) form.append("heard", heard);
     form.append("history", JSON.stringify(toHistory(msgs.slice(0, idx))));
 
     let ev: Evaluation | undefined;
@@ -190,6 +193,7 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
         patchMessage(sessionId, studentId, {
           status: "ready",
           rawTranscript: ev.raw_transcript,
+          heardTranscript: ev.raw_transcript,
           words: ev.word_timings,
           correctedSentence: ev.corrected_full_sentence,
           translation: ev.portuguese_translation,

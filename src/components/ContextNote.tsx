@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Mic, MessageSquarePlus, Send, Square, Trash2 } from "lucide-react";
+import { Mic, MessageSquarePlus, Send, Square, Trash2, X } from "lucide-react";
 import type { TeacherId } from "@/config/teachers";
 import { VoiceRecorder } from "@/lib/recorder";
 import { recheckTurn } from "@/lib/turn";
@@ -8,9 +8,23 @@ import { usePlayer } from "@/store/player";
 import { useT } from "@/i18n";
 
 /** "Adicionar contexto": type or record a note (e.g. "a three é E3") and re-check this turn with it. */
-export function ContextNote({ teacherId, messageId, disabled }: { teacherId: TeacherId; messageId: string; disabled: boolean }) {
+export function ContextNote({
+  messageId,
+  disabled,
+  onOpenChange,
+}: {
+  teacherId: TeacherId;
+  messageId: string;
+  disabled: boolean;
+  /** Lets the bubble disable its play buttons while a note is being written or recorded. */
+  onOpenChange?: (open: boolean) => void;
+}) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    onOpenChange?.(v);
+  };
   const [text, setText] = useState("");
   const [audio, setAudio] = useState<Blob | null>(null);
   const [recording, setRecording] = useState(false);
@@ -38,18 +52,32 @@ export function ContextNote({ teacherId, messageId, disabled }: { teacherId: Tea
     }
   };
 
-  const send = () => {
-    if (recording || (!text.trim() && !audio)) return;
-    void recheckTurn(messageId, { text, audio: audio ?? undefined });
+  const reset = () => {
     setOpen(false);
     setText("");
     setAudio(null);
+    setErr("");
+  };
+  const send = () => {
+    if (recording || (!text.trim() && !audio)) return;
+    void recheckTurn(messageId, { text, audio: audio ?? undefined });
+    reset();
+  };
+  /** Close without re-checking: drop the note and stop a voice note that is still recording. */
+  const cancel = () => {
+    rec.current?.cancel();
+    rec.current = null;
+    setRecording(false);
+    reset();
   };
 
   if (!open) {
     return (
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          usePlayer.getState().stop(); // writing or recording a note while audio plays is confusing
+          setOpen(true);
+        }}
         disabled={disabled}
         className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 disabled:opacity-40"
       >
@@ -70,7 +98,7 @@ export function ContextNote({ teacherId, messageId, disabled }: { teacherId: Tea
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") send();
-            if (e.key === "Escape") setOpen(false);
+            if (e.key === "Escape") cancel();
           }}
           placeholder={audio ? t("context.voiceRecorded") : t("context.placeholder")}
           className="min-w-0 flex-1 rounded-lg border border-line bg-elevated px-3 py-2 text-sm text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-indigo-500"
@@ -95,6 +123,9 @@ export function ContextNote({ teacherId, messageId, disabled }: { teacherId: Tea
           className="rounded-lg bg-accent p-2 text-white transition disabled:opacity-30"
         >
           <Send className="h-4 w-4" />
+        </button>
+        <button onClick={cancel} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-rose-600 p-2 text-white transition hover:bg-rose-500">
+          <X className="h-4 w-4" />
         </button>
       </div>
       {err && <p className="mt-1.5 text-[11px] text-rose-300">{err}</p>}

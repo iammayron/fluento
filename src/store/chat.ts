@@ -22,6 +22,8 @@ export interface StudentMessage {
   durationMs: number;
   status: "pending" | "ready" | "error";
   error?: string;
+  /** The first full transcript, kept through re-checks: words a context note corrects are marked against it. */
+  heardTranscript?: string;
   /** Quick transcript shown while the full analysis (corrections) is still running. */
   liveTranscript?: string;
   rawTranscript?: string;

@@ -72,14 +72,17 @@ export const pt = {
   "common.tryAgain": "Tentar de novo",
   "common.loading": "Carregando…",
   // Context note
-  "context.add": "Adicionar contexto",
-  "context.hint": "Explique o que você quis dizer (nomes, siglas, termos técnicos). Ex.: \"a three é E3, nome de um projeto\".",
+  "context.add": "Corrigir transcrição",
+  "context.hint": "Escreva o que você realmente disse ou quis dizer (palavras, nomes, siglas). Ex.: \"eu disse Well, não Wow\" ou \"a three é E3\".",
   "context.voiceRecorded": "Nota de voz gravada (pode escrever também)",
   "context.placeholder": "Escreva ou grave uma nota…",
   "context.deleteVoice": "Apagar nota de voz",
   "context.stopRecording": "Parar gravação",
   "context.recordVoice": "Gravar nota de voz",
-  "context.recheck": "Reanalisar com contexto",
+  "context.recheck": "Reanalisar",
+  "word.fix": "Não foi isso que eu disse",
+  "word.fixPlaceholder": "O que você disse?",
+  "word.fixSend": "Corrigir",
   // Correction popover (category.* = the model's error_category values)
   "correction.hearCorrect": "Ouvir pronúncia correta",
   "correction.missing": "[ausente]",
@@ -104,7 +107,7 @@ export const pt = {
   "student.myVoice": "Minha voz",
   "student.corrected": "Versão corrigida",
   "student.hearTeacher": "Ouvir na voz do professor",
-  "student.recheckedWith": "Reanalisado com contexto:",
+  "student.recheckedWith": "Reanalisado com sua correção:",
   // Teacher bubble
   "teacher.replying": "Professor respondendo",
   // Placement test
@@ -241,7 +244,7 @@ export const pt = {
   "turn.recordingNotFound": "Gravação não encontrada.",
   "turn.voiceNote": "Nota de voz",
   "turn.analyzeFailed": "Não foi possível analisar seu áudio. Tente novamente.",
-  "turn.interrupted": "Interrompido. Use “Adicionar contexto” para analisar de novo.",
+  "turn.interrupted": "Interrompido. Use “Corrigir transcrição” para analisar de novo.",
 } as const;
 
 export type Key = keyof typeof pt;

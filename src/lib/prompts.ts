@@ -76,4 +76,17 @@ export function buildUserParts(history: HistoryTurn[]): string {
 }
 
 /** Sent after the recording when the student re-checks a turn with a clarifying note. */
-export const NOTE_INTRO = `The student added a NOTE about the recording above (typed or spoken, Portuguese or English). Use it only to understand what they meant to say: names, jargon, acronyms, project names (e.g. they said "E3" and it may have sounded like "a three"). Re-evaluate the recording with that knowledge: transcribe those words as the student intended, and if the intended word was hard to recognise, judge whether that was a pronunciation problem and flag it as "pronunciation" if so. Do NOT evaluate or correct the note itself. Student's note:`;
+/**
+ * Sent after the recording when the student re-checks a turn with a clarifying note.
+ * `heard` = what the first analysis transcribed, so a word the note corrects shows up as a pronunciation
+ * mark (what it sounded like -> what they meant) instead of silently becoming correct.
+ */
+export function noteIntro(heard?: string): string {
+  return `The student added a NOTE about the recording above (typed or spoken, Portuguese or English). Use it to understand what they meant to say: names, jargon, acronyms, project names, or words you misheard (e.g. they said "E3" and it sounded like "a three", or they meant "Well" and it sounded like "Wow").
+${heard ? `Your FIRST transcription of this recording was: "${heard}"
+` : ""}Re-evaluate the recording with that knowledge:
+- raw_transcript: the words the student intended (as the note explains).
+- For EVERY word the note corrects (a word you transcribed differently before, or one that sounded like something else), add a "pronunciation" segment: original = what it actually sounded like (your first transcription's word, e.g. "Wow"), corrected = the intended word (e.g. "Well"), error_category "Pronúncia", explanation_pt = why it sounded like that word (which sound was missing, changed or added, e.g. the final "l" was dropped or the vowel was too open) and exactly how to say it (tongue, lips, vowel, stress). Do this even if the difference is small: the student wants to know why they were misunderstood.
+- Everything else is evaluated as usual. Do NOT evaluate or correct the note itself.
+Student's note:`;
+}

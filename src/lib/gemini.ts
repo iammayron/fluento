@@ -3,7 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import type { Level, Teacher } from "@/config/teachers";
 import { CEFRS, PLACEMENT_QUESTIONS, cefrToLevel, type Cefr, type PlacementAnswerNote, type PlacementResult } from "@/config/placement";
 import { evaluationSchema, greetingSchema, placementAnswerSchema, placementSchema, quickReplySchema, wordInfoSchema } from "./geminiSchema";
-import { NOTE_INTRO, buildPersona, buildReplyInstruction, buildSystemInstruction, buildUserParts } from "./prompts";
+import { noteIntro, buildPersona, buildReplyInstruction, buildSystemInstruction, buildUserParts } from "./prompts";
 import { sanitizeEvaluation } from "./sanitize";
 import { ENGLISH_EXPLANATIONS, type ExplainLang } from "./serverLang";
 import type { Evaluation, HistoryTurn, WordInfo } from "./types";
@@ -34,7 +34,7 @@ export async function evaluateAudio(opts: {
   level: Level;
   history: HistoryTurn[];
   /** Optional clarification from the student (text and/or a voice note) when re-checking a turn. */
-  note?: { text?: string; audio?: { data: Buffer; mimeType: string } };
+  note?: { text?: string; audio?: { data: Buffer; mimeType: string }; /** First transcription, before the note. */ heard?: string };
   /** Language of the explanations (the app language). */
   lang?: ExplainLang;
 }): Promise<Evaluation> {
@@ -50,7 +50,7 @@ export async function evaluateAudio(opts: {
           parts: [
             { text: buildUserParts(opts.history) },
             { inlineData: { mimeType: normalizeMime(opts.mimeType), data: opts.audio.toString("base64") } },
-            ...(opts.note ? [{ text: NOTE_INTRO }] : []),
+            ...(opts.note ? [{ text: noteIntro(opts.note.heard) }] : []),
             ...(opts.note?.text ? [{ text: opts.note.text }] : []),
             ...(opts.note?.audio
               ? [{ inlineData: { mimeType: normalizeMime(opts.note.audio.mimeType), data: opts.note.audio.data.toString("base64") } }]

@@ -8,7 +8,6 @@ import { getTtsSource } from "@/lib/ttsClient";
 import { useChat, type StudentMessage } from "@/store/chat";
 import { ContextNote } from "./ContextNote";
 import { DiffTranscript } from "./DiffTranscript";
-import { Karaoke } from "./Karaoke";
 import { PlayButton } from "./PlayButton";
 import { useT } from "@/i18n";
 
@@ -34,6 +33,8 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
   const secs = Math.max(1, Math.round(msg.durationMs / 1000));
   const showAll = useChat((s) => s.showTranslations);
   const [showOne, setShowOne] = useState(false);
+  // While a context note is open, the play buttons are off (the note's own mic may be recording).
+  const [noting, setNoting] = useState(false);
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
@@ -78,6 +79,7 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
           <PlayButton
             audioId={`u:${msg.id}`}
             label={t("student.myVoice")}
+            disabled={noting}
             resolveUrl={async () => {
               const u = await getBlobUrl(msg.audioKey);
               if (!u) throw new Error("missing audio");
@@ -88,7 +90,7 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
             tone="success"
             audioId={correctedId}
             label={hasErrors ? t("student.corrected") : t("student.hearTeacher")}
-            disabled={!ready || !msg.correctedSentence}
+            disabled={noting || !ready || !msg.correctedSentence}
             resolveUrl={() => getTtsSource(teacherId, msg.correctedSentence ?? "")}
           />
           {msg.translation && (
@@ -103,22 +105,13 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
               <Languages className="h-3.5 w-3.5" /> PT
             </button>
           )}
-          <ContextNote teacherId={teacherId} messageId={msg.id} disabled={msg.status === "pending"} />
+          <ContextNote teacherId={teacherId} messageId={msg.id} disabled={msg.status === "pending"} onOpenChange={setNoting} />
         </div>
 
         {msg.context && (
           <p className="mt-2 text-[11px] text-zinc-500">
             {t("student.recheckedWith")} <span className="text-zinc-400">{msg.context}</span>
           </p>
-        )}
-
-        {ready && msg.correctedSentence && hasErrors && (
-          <div className="mt-3 border-t border-line pt-3">
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{t("student.corrected")}</p>
-            <p data-speak data-speak-teacher={teacherId} className="text-sm leading-relaxed text-zinc-300">
-              <Karaoke text={msg.correctedSentence} audioId={correctedId} />
-            </p>
-          </div>
         )}
 
         {ready && msg.translation && (showAll || showOne) && (

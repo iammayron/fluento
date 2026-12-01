@@ -71,14 +71,17 @@ export const en: Record<Key, string> = {
   "common.tryAgain": "Try again",
   "common.loading": "Loading…",
   // Context note
-  "context.add": "Add context",
-  "context.hint": "Explain what you meant (names, acronyms, technical terms). E.g. \"a three is E3, a project name\".",
+  "context.add": "Fix transcript",
+  "context.hint": "Write what you actually said or meant (words, names, acronyms). E.g. \"I said Well, not Wow\" or \"a three is E3\".",
   "context.voiceRecorded": "Voice note recorded (you can type too)",
   "context.placeholder": "Type or record a note…",
   "context.deleteVoice": "Delete voice note",
   "context.stopRecording": "Stop recording",
   "context.recordVoice": "Record voice note",
-  "context.recheck": "Re-check with context",
+  "context.recheck": "Re-check",
+  "word.fix": "That's not what I said",
+  "word.fixPlaceholder": "What did you say?",
+  "word.fixSend": "Fix",
   // Correction popover (category.* = the model's error_category values)
   "correction.hearCorrect": "Hear the correct pronunciation",
   "correction.missing": "[missing]",
@@ -103,7 +106,7 @@ export const en: Record<Key, string> = {
   "student.myVoice": "My voice",
   "student.corrected": "Corrected version",
   "student.hearTeacher": "Hear it in the teacher's voice",
-  "student.recheckedWith": "Re-checked with context:",
+  "student.recheckedWith": "Re-checked with your correction:",
   // Teacher bubble
   "teacher.replying": "Teacher is replying",
   // Placement test
@@ -240,5 +243,5 @@ export const en: Record<Key, string> = {
   "turn.recordingNotFound": "Recording not found.",
   "turn.voiceNote": "Voice note",
   "turn.analyzeFailed": "Couldn't analyze your audio. Please try again.",
-  "turn.interrupted": "Interrupted. Use “Add context” to analyze again.",
+  "turn.interrupted": "Interrupted. Use “Fix transcript” to analyse it again.",
 };

@@ -4,6 +4,9 @@ node_modules
 .env.local
 *.tsbuildinfo
 next-env.d.ts
-models/
-data/
+# Runtime folders: contents ignored, the folder itself kept with a .gitkeep
+models/*
+!models/.gitkeep
+data/*
+!data/.gitkeep
 .claude/settings.local.json

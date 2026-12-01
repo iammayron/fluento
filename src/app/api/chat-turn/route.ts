@@ -54,6 +54,7 @@ export async function POST(req: Request) {
       noteText || hasNoteAudio
         ? {
             text: noteText || undefined,
+            heard: typeof form.get("heard") === "string" ? String(form.get("heard")).slice(0, 2000) : undefined,
             audio: hasNoteAudio ? { data: Buffer.from(await noteAudio.arrayBuffer()), mimeType: noteAudio.type || "audio/wav" } : undefined,
           }
         : undefined;

@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Volume2 } from "lucide-react";
+import { Loader2, Mic, Pencil, Volume2, X } from "lucide-react";
 import { myVoiceClip } from "@/lib/myVoice";
 import { getTtsSource } from "@/lib/ttsClient";
+import { recheckTurn } from "@/lib/turn";
 import { markWords } from "@/lib/wordHighlight";
 import type { WordInfo } from "@/lib/types";
 import { activeSession, useChat, type StudentMessage } from "@/store/chat";
@@ -20,6 +21,8 @@ type Card = {
   teacherId: string;
   /** Text from the student's own answer: offer the teacher's voice and "Minha voz". */
   student: boolean;
+  /** The student's message these words belong to: lets them correct a misheard word. */
+  msgId?: string;
   /** Range of spoken words in the student's recording, when "Minha voz" is possible. */
   mine?: { audioKey: string; words: NonNullable<StudentMessage["words"]>; i0: number; i1: number };
 };
@@ -66,6 +69,8 @@ export function WordSpeaker() {
   const t = useT();
   const [card, setCard] = useState<Card | null>(null);
   const [info, setInfo] = useState<WordInfo | null>(null);
+  /** "Não foi isso que eu disse": the corrected words being typed (null = not correcting). */
+  const [fix, setFix] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -95,6 +100,7 @@ export function WordSpeaker() {
         sentence: sentenceOf(box, text),
         teacherId,
         student,
+        msgId: box.dataset.speakMsg,
         mine: sw && span ? { ...sw, ...span } : undefined,
       });
       if (!student) say(teacherId, text); // teacher text: hear it right away
@@ -162,6 +168,7 @@ export function WordSpeaker() {
 
   // Load the details for the open card.
   useEffect(() => {
+    setFix(null);
     if (!card) return;
     let live = true;
     setInfo(null);
@@ -185,6 +192,20 @@ export function WordSpeaker() {
       if (!clip) throw new Error("clip unavailable");
       return clip;
     });
+  };
+
+  // Only finished answers can be corrected (a re-check of a turn still being analysed would race it).
+  const canFix = !!card.msgId && activeSession()?.messages.find((m) => m.id === card.msgId)?.status !== "pending";
+  /**
+   * Re-checks the answer with a note saying what was really said. The re-check marks the misheard words as
+   * pronunciation (what it sounded like -> what was meant) with an explanation.
+   */
+  const sendFix = () => {
+    const said = fix?.trim();
+    if (!said || !card.msgId) return;
+    usePlayer.getState().stop();
+    void recheckTurn(card.msgId, { text: `I said "${said}" here, but it was transcribed as "${card.text}".` });
+    setCard(null);
   };
 
   // Above the word when there's room, otherwise below; always inside the viewport.
@@ -230,7 +251,38 @@ export function WordSpeaker() {
             <Mic className="h-3.5 w-3.5" /> {t("student.myVoice")}
           </button>
         )}
+        {canFix && fix === null && (
+          <button onClick={() => setFix(card.text)} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs text-zinc-100 transition hover:bg-white/10">
+            <Pencil className="h-3.5 w-3.5" /> {t("word.fix")}
+          </button>
+        )}
       </div>
+
+      {fix !== null && (
+        <div className="mt-2 flex items-center gap-1.5">
+          <input
+            autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            value={fix}
+            onChange={(e) => setFix(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") sendFix();
+              if (e.key === "Escape") {
+                e.stopPropagation(); // close the correction, keep the card
+                setFix(null);
+              }
+            }}
+            placeholder={t("word.fixPlaceholder")}
+            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-indigo-500"
+          />
+          <button onClick={sendFix} disabled={!fix.trim()} className="rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:opacity-30">
+            {t("word.fixSend")}
+          </button>
+          <button onClick={() => setFix(null)} aria-label={t("common.cancel")} title={t("common.cancel")} className="rounded-lg bg-rose-600 p-1.5 text-white transition hover:bg-rose-500">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <div className="mt-3 space-y-3 border-t border-line pt-3 text-sm">
         {!info && !failed && (
