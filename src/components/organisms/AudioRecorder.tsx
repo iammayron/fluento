@@ -50,6 +50,10 @@ export function AudioRecorder({ disabled, onSend }: Props) {
   const t = useT();
   const startedAt = useRef(0);
   const root = useRef<HTMLDivElement>(null);
+  // Latest onSend without making `send` change: parents pass inline callbacks, and a new `send` would re-run the
+  // timer effect below mid-recording, resetting the clock and the 60 s cap (placement test re-renders on every analysis).
+  const onSendRef = useRef(onSend);
+  onSendRef.current = onSend;
 
   const flash = (m: Key) => {
     setError(m);
@@ -66,11 +70,11 @@ export function AudioRecorder({ disabled, onSend }: Props) {
       const result = await stop();
       if (!result) return; // nothing recording, or already finishing
       if (result.durationMs < MIN_MS || result.blob.size === 0) return flash("rec.tooShort");
-      onSend({ blob: result.blob, durationMs: result.durationMs });
+      onSendRef.current({ blob: result.blob, durationMs: result.durationMs });
     } catch {
       flash("rec.finishFailed");
     }
-  }, [stop, onSend]);
+  }, [stop]);
 
   useEffect(() => {
     if (!recording) return;

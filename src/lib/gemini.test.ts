@@ -27,7 +27,11 @@ describe("geminiModels", () => {
 });
 
 describe("generate", () => {
+  let clock = Date.UTC(2026, 0, 1);
   beforeEach(() => {
+    // Each test starts past any cooldown a previous test left behind.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime((clock += 10 * 60_000));
     generateContent.mockReset();
     process.env.GEMINI_API_KEY = "test";
     process.env.GEMINI_MODEL = "primary";
@@ -58,6 +62,23 @@ describe("generate", () => {
     const err = await generate({ contents: "hi" }).catch((e) => e);
     expect(err).toBeInstanceOf(AiUnavailableError);
     expect(err.cause).toMatchObject({ status: 429 });
+  });
+
+  it("skips a model that just failed for a minute, then tries it again", async () => {
+    generateContent.mockRejectedValueOnce(apiError(503)).mockResolvedValue({ text: "ok" });
+    await generate({ contents: "1" });
+    await generate({ contents: "2" }); // primary cooling: straight to backup
+    vi.setSystemTime(clock + 61_000);
+    await generate({ contents: "3" });
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["primary", "backup", "backup", "primary"]);
+  });
+
+  it("still tries every model when all of them are cooling", async () => {
+    generateContent.mockRejectedValueOnce(apiError(503)).mockRejectedValueOnce(apiError(503));
+    await generate({ contents: "1" }).catch(() => {});
+    generateContent.mockResolvedValueOnce({ text: "ok" });
+    expect(await generate({ contents: "2" })).toEqual({ text: "ok" });
+    expect(generateContent.mock.calls.map((c) => c[0].model)).toEqual(["primary", "backup", "primary"]);
   });
 
   it("routes answer 503 ai.unavailable for it, so the client can tell the AI is down", async () => {

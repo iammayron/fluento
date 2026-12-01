@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI, type GenerateContentParameters } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type GenerateContentParameters } from "@google/genai";
 import type { Level, Teacher } from "@/config/teachers";
 import { CEFRS, PLACEMENT_QUESTIONS, cefrToLevel, type Cefr, type PlacementAnswerNote, type PlacementResult } from "@/config/placement";
 import { evaluationSchema, greetingSchema, placementAnswerSchema, placementSchema, quickReplySchema, wordInfoSchema } from "./geminiSchema";
@@ -28,6 +28,9 @@ export function geminiModels(env: Record<string, string | undefined> = process.e
   return [...new Set(list.map((m) => m.trim()).filter(Boolean))];
 }
 
+/** Fastest setting for the quick calls. Gemini 3 models (the lite fallback included) reject the old `thinkingBudget: 0` with a 400. */
+const QUICK_THINKING = { thinkingLevel: ThinkingLevel.MINIMAL };
+
 /** Overloaded (503), rate-limited (429) or retired (404): worth trying the next model. Anything else is our bug. */
 const tryNextModel = (e: unknown) => [503, 429, 404].includes((e as { status?: number }).status ?? 0);
 
@@ -36,14 +39,27 @@ export class AiUnavailableError extends Error {
   name = "AiUnavailableError";
 }
 
+/**
+ * Models that just failed with 503/429/404, skipped until the stored time. During an overload a 503 can take ~20 s to
+ * come back; paying it on every request pushed long answers past Cloudflare's 100 s limit (524).
+ * ponytail: per-process map, fine for one app container; share it (Postgres/Redis) if the app ever scales out.
+ */
+const coolingUntil = new Map<string, number>();
+const COOLDOWN_MS = 60_000;
+
 /** generateContent over the model chain: moves to the next model only when one is overloaded, rate-limited or retired. */
 export async function generate(params: Omit<GenerateContentParameters, "model">) {
-  const models = geminiModels();
+  const all = geminiModels();
+  const ready = all.filter((m) => (coolingUntil.get(m) ?? 0) <= Date.now());
+  const models = ready.length ? ready : all; // everything cooling: try them all rather than fail without asking
   for (let i = 0; ; i++) {
     try {
-      return await getClient().models.generateContent({ ...params, model: models[i] });
+      const res = await getClient().models.generateContent({ ...params, model: models[i] });
+      coolingUntil.delete(models[i]);
+      return res;
     } catch (e) {
       if (!tryNextModel(e)) throw e;
+      coolingUntil.set(models[i], Date.now() + COOLDOWN_MS);
       if (i === models.length - 1) throw new AiUnavailableError(`No Gemini model available (${models.join(", ")})`, { cause: e });
       console.warn(`[gemini] ${models[i]} unavailable (${(e as { status?: number }).status}), trying ${models[i + 1]}`);
     }
@@ -133,7 +149,7 @@ export async function quickReply(opts: { audio: Buffer; mimeType: string; teache
           responseMimeType: "application/json",
           responseSchema: quickReplySchema,
           temperature: 0.7,
-          thinkingConfig: { thinkingBudget: 0 },
+          thinkingConfig: QUICK_THINKING,
         },
       });
       const o = JSON.parse(res.text ?? "{}") as Partial<QuickReply>;
@@ -254,7 +270,7 @@ Return "en" (the line) and "pt" (a natural Brazilian Portuguese translation).`,
       responseMimeType: "application/json",
       responseSchema: greetingSchema,
       temperature: 1.0,
-      thinkingConfig: { thinkingBudget: 0 },
+      thinkingConfig: QUICK_THINKING,
     },
   });
   const o = JSON.parse(res.text ?? "{}") as { en?: unknown; pt?: unknown };
@@ -286,7 +302,7 @@ Keep everything simple for the student's level.${lang === "en" ? `\n${ENGLISH_EX
         ],
       },
     ],
-    config: { responseMimeType: "application/json", responseSchema: wordInfoSchema, temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } },
+    config: { responseMimeType: "application/json", responseSchema: wordInfoSchema, temperature: 0.3, thinkingConfig: QUICK_THINKING },
   });
   const o = JSON.parse(res.text ?? "{}") as Partial<WordInfo>;
   const strs = (v: unknown, n: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, n) : []);
