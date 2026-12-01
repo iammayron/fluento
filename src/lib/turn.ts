@@ -22,7 +22,7 @@ function toHistory(msgs: Message[]): HistoryTurn[] {
 }
 
 /** Reads /api/chat-turn's NDJSON stream, calling `on` for each event as it arrives. */
-async function readTurn(res: Response, on: (e: TurnEvent) => void) {
+export async function readTurn(res: Response, on: (e: TurnEvent) => void) {
   if (!res.ok || !res.body) {
     const j = await res.json().catch(() => ({}));
     throw new Error(j.error || t("turn.audioError"));

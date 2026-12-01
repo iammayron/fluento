@@ -1,7 +1,7 @@
 import type { DiffSegment, DiffType, ErrorCategory, Evaluation, WordTiming } from "./types";
 
-const TYPES: DiffType[] = ["unchanged", "substitution", "insertion", "pronunciation"];
-const CATS: ErrorCategory[] = ["Gramática", "Pronúncia", "Vocabulário", "Sujeito Oculto", "Fluência", "Nenhum"];
+export const TYPES: DiffType[] = ["unchanged", "substitution", "insertion", "pronunciation"];
+export const CATS: ErrorCategory[] = ["Gramática", "Pronúncia", "Vocabulário", "Sujeito Oculto", "Fluência", "Nenhum"];
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 /** Standalone hesitation sounds. Gemini often leaves them as "unchanged", so we mark them ourselves. */
