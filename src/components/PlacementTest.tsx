@@ -7,8 +7,8 @@ import { toGeminiAudio } from "@/lib/wav";
 import { usePlayer } from "@/store/player";
 import { useChat, useTeacher } from "@/store/chat";
 import { AudioRecorder } from "./AudioRecorder";
-import { Avatar } from "./Avatar";
-import { PlayButton } from "./PlayButton";
+import { Avatar } from "@/components/atoms/Avatar";
+import { PlayButton } from "@/components/atoms/PlayButton";
 import { t as tr, tMaybe, useT } from "@/i18n";
 
 type Step = "intro" | number | "analyzing" | "result" | "error";

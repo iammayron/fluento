@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
-import { Avatar } from "@/components/Avatar";
+import { Avatar } from "@/components/atoms/Avatar";
 import { deleteTeacher, loadTeachers } from "@/lib/teachersClient";
 import { useChat } from "@/store/chat";
 import { useT } from "@/i18n";

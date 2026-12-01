@@ -9,10 +9,10 @@ import type { TtsPayload } from "@/lib/types";
 import { useChat } from "@/store/chat";
 import { usePlayer } from "@/store/player";
 import type { AssistantPatch } from "@/lib/teacherAssistant";
-import { Avatar } from "./Avatar";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { Avatar } from "@/components/atoms/Avatar";
+import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { TeacherAssistant } from "./TeacherAssistant";
-import { PlayButton } from "./PlayButton";
+import { PlayButton } from "@/components/atoms/PlayButton";
 
 const input =
   "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-indigo-500";

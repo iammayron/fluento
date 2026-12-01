@@ -6,7 +6,7 @@ import type { TeacherId } from "@/config/teachers";
 import { getTtsSource } from "@/lib/ttsClient";
 import { myVoiceClip } from "@/lib/myVoice";
 import type { DiffSegment, WordTiming } from "@/lib/types";
-import { PlayButton } from "./PlayButton";
+import { PlayButton } from "@/components/atoms/PlayButton";
 import { useT, type Key } from "@/i18n";
 
 /** Keyed by the model's (Portuguese) category; the label is shown through `category.<value>`. */
