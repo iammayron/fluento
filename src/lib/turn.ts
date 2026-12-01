@@ -138,7 +138,7 @@ export async function recheckTurn(studentId: string, note: { text?: string; audi
     patchMessage(sessionId, studentId, {
       status: "ready",
       rawTranscript: ev.raw_transcript,
-      words: ev.word_timings,
+      ...(msg.wordsExact ? {} : { words: ev.word_timings }), // same recording: keep Whisper's precise timings
       correctedSentence: ev.corrected_full_sentence,
       translation: ev.portuguese_translation,
       segments: ev.diff_segments,
@@ -175,6 +175,7 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
     form.append("history", JSON.stringify(history));
 
     let evaluated = false;
+    let exact = false;
     await readTurn(await fetch("/api/chat-turn", { method: "POST", body: form }), (e) => {
       if (e.type === "reply") {
         // Fast pass: show what they said and the teacher's answer now; corrections follow.
@@ -187,6 +188,9 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
         } else {
           prefetchTts(teacherId, [e.english_text], { first: true });
         }
+      } else if (e.type === "timings") {
+        exact = true;
+        patchMessage(sessionId, studentId, { words: e.words, wordsExact: true });
       } else if (e.type === "evaluation") {
         evaluated = true;
         const ev = e.evaluation;
@@ -194,7 +198,7 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
           status: "ready",
           rawTranscript: ev.raw_transcript,
           heardTranscript: ev.raw_transcript,
-          words: ev.word_timings,
+          ...(exact ? {} : { words: ev.word_timings }), // Whisper's timings win when they arrived first
           correctedSentence: ev.corrected_full_sentence,
           translation: ev.portuguese_translation,
           segments: ev.diff_segments,

@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { TeacherId } from "@/config/teachers";
-import type { DiffSegment } from "@/lib/types";
+import { alignWords } from "@/lib/alignWords";
+import type { DiffSegment, WordTiming } from "@/lib/types";
 import { CorrectionPopover } from "./CorrectionPopover";
 import { useT } from "@/i18n";
 
@@ -10,22 +11,36 @@ interface Props {
   segments: DiffSegment[];
   teacherId: TeacherId;
   messageId: string;
-  /** How many words have timings in the recording (0 = none: "Minha voz" unavailable). */
-  timedWords?: number;
+  /** When each word was said in the recording: enables "Minha voz" (word card) and hearing the original in a correction. */
+  timed?: WordTiming[];
+  audioKey?: string;
 }
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
 
-export function DiffTranscript({ segments, teacherId, messageId, timedWords }: Props) {
+export function DiffTranscript({ segments, teacherId, messageId, timed, audioKey }: Props) {
   const tr = useT();
   const [open, setOpen] = useState<{ index: number; el: HTMLElement } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const switchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const cancelClose = useCallback(() => clearTimeout(closeTimer.current), []);
+  // Moving from a correction to its popover can cross another correction (e.g. on the line below):
+  // switching only after a short hover keeps the popover the student is heading for.
+  const cancelClose = useCallback(() => {
+    clearTimeout(closeTimer.current);
+    clearTimeout(switchTimer.current);
+  }, []);
   const scheduleClose = useCallback(() => {
     clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setOpen(null), 180);
+    clearTimeout(switchTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(null), 300);
   }, []);
+  const hoverOpen = (index: number, el: HTMLElement) => {
+    clearTimeout(closeTimer.current);
+    clearTimeout(switchTimer.current);
+    if (!open || open.index === index) setOpen({ index, el });
+    else switchTimer.current = setTimeout(() => setOpen({ index, el }), 300);
+  };
 
   // Close on outside tap / Escape (mobile + a11y).
   useEffect(() => {
@@ -43,22 +58,29 @@ export function DiffTranscript({ segments, teacherId, messageId, timedWords }: P
     };
   }, [open]);
 
-  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(closeTimer.current);
+      clearTimeout(switchTimer.current);
+    },
+    [],
+  );
 
-  // Index of each segment's first spoken word in the transcript, so "Minha voz" can find it in the recording.
-  // Only trusted when the segments' words add up to the word timings (otherwise no data-w: teacher voice only).
-  const offsets: number[] = [];
-  let total = 0;
-  for (const s of segments) {
-    offsets.push(total);
-    total += words(s.original).length;
-  }
-  const aligned = !!timedWords && total === timedWords;
-  const Spoken = ({ text, from }: { text: string; from: number }) => (
+  // Timing index of every spoken word, per segment (data-w): lets "Minha voz" find it in the recording.
+  const segWords = segments.map((s) => words(s.original));
+  const flat = alignWords(segWords.flat(), (timed ?? []).map((w) => w.word));
+  let cursor = 0;
+  const ids = segWords.map((ws) => flat.slice(cursor, (cursor += ws.length)));
+  /** The student's own recording of a segment's words, for the correction popover. */
+  const mineFor = (i: number) => {
+    const known = ids[i].filter((n): n is number => n !== undefined);
+    return audioKey && timed && known.length ? { audioKey, words: timed, i0: Math.min(...known), i1: Math.max(...known) } : undefined;
+  };
+  const Spoken = ({ text, at }: { text: string; at: (number | undefined)[] }) => (
     <>
       {words(text).map((w, j) => (
         <span key={j}>
-          <span data-word data-w={aligned ? from + j : undefined} className="cursor-pointer">
+          <span data-word data-w={at[j]} className="cursor-pointer">
             {w}
           </span>{" "}
         </span>
@@ -73,7 +95,7 @@ export function DiffTranscript({ segments, teacherId, messageId, timedWords }: P
   return (
     <p className="text-[15px] leading-8 text-zinc-100">
       {segments.map((seg, i) => {
-        if (seg.type === "unchanged") return <Spoken key={i} text={seg.original} from={offsets[i]} />;
+        if (seg.type === "unchanged") return <Spoken key={i} text={seg.original} at={ids[i]} />;
         const isOpen = open?.index === i;
         return (
           <motion.span
@@ -86,10 +108,7 @@ export function DiffTranscript({ segments, teacherId, messageId, timedWords }: P
             role="button"
             aria-expanded={isOpen}
             onMouseEnter={(e) => {
-              if (window.matchMedia("(hover: hover)").matches) {
-                cancelClose();
-                setOpen({ index: i, el: e.currentTarget });
-              }
+              if (window.matchMedia("(hover: hover)").matches) hoverOpen(i, e.currentTarget);
             }}
             onMouseLeave={scheduleClose}
             onClick={(e) => {
@@ -112,7 +131,7 @@ export function DiffTranscript({ segments, teacherId, messageId, timedWords }: P
             ) : (
               <span className="text-rose-400/80 line-through opacity-50">
                 {words(seg.original).map((w, j) => (
-                  <span key={j} data-word data-w={aligned ? offsets[i] + j : undefined}>
+                  <span key={j} data-word data-w={ids[i][j]}>
                     {j > 0 ? " " : ""}
                     {w}
                   </span>
@@ -137,6 +156,7 @@ export function DiffTranscript({ segments, teacherId, messageId, timedWords }: P
             anchor={open.el}
             teacherId={teacherId}
             audioId={`pop:${messageId}:${open.index}`}
+            mine={segments[open.index].type === "insertion" ? undefined : mineFor(open.index)}
             onEnter={cancelClose}
             onLeave={scheduleClose}
           />

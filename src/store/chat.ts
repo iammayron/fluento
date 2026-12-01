@@ -33,6 +33,8 @@ export interface StudentMessage {
   segments?: DiffSegment[];
   /** When each word of rawTranscript was said in the recording ("Minha voz" replay). */
   words?: WordTiming[];
+  /** `words` came from local Whisper (precise): the evaluation's estimates must not replace them. */
+  wordsExact?: boolean;
   /** Last clarifying note the student sent to re-check this turn ("Nota de voz" for audio-only). */
   context?: string;
 }
@@ -77,7 +79,6 @@ interface ChatState {
   showTranslations: boolean;
   ttsProvider: TtsProvider;
   kokoro: KokoroStatus | null; // null until the first server check
-  voiceDialogHidden: boolean;
   sidebarOpen: boolean;
   /** Every conversation, newest activity last; the active one is shown in the chat. */
   sessions: Session[];
@@ -93,7 +94,6 @@ interface ChatState {
   setShowTranslations: (v: boolean) => void;
   setTtsProvider: (p: TtsProvider) => void;
   setKokoro: (v: KokoroStatus) => void;
-  setVoiceDialogHidden: (v: boolean) => void;
   setSidebarOpen: (v: boolean) => void;
   addMessage: (sessionId: string, m: Message) => void;
   patchMessage: (sessionId: string, msgId: string, patch: Partial<Message>) => void;
@@ -122,7 +122,6 @@ export const useChat = create<ChatState>()(
       showTranslations: false,
       ttsProvider: "kokoro",
       kokoro: null,
-      voiceDialogHidden: false,
       sidebarOpen: false,
       sessions: [],
       activeSessionId: null,
@@ -153,7 +152,6 @@ export const useChat = create<ChatState>()(
       setShowTranslations: (showTranslations) => set({ showTranslations }),
       setTtsProvider: (ttsProvider) => set({ ttsProvider }),
       setKokoro: (kokoro) => set({ kokoro }),
-      setVoiceDialogHidden: (voiceDialogHidden) => set({ voiceDialogHidden }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
       addMessage: (sessionId, m) =>
         set((s) => ({

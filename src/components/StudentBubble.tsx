@@ -65,7 +65,7 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
         {/* data-speak*: click or select words to hear them (WordSpeaker); data-speak-msg enables "Minha voz". */}
         {ready && msg.segments && (
           <div data-speak data-speak-teacher={teacherId} data-speak-msg={msg.id}>
-            <DiffTranscript segments={msg.segments} teacherId={teacherId} messageId={msg.id} timedWords={msg.words?.length ?? 0} />
+            <DiffTranscript segments={msg.segments} teacherId={teacherId} messageId={msg.id} timed={msg.words} audioKey={msg.audioKey} />
           </div>
         )}
 

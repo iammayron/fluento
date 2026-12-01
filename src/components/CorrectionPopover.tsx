@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import type { TeacherId } from "@/config/teachers";
 import { getTtsSource } from "@/lib/ttsClient";
-import type { DiffSegment } from "@/lib/types";
+import { myVoiceClip } from "@/lib/myVoice";
+import type { DiffSegment, WordTiming } from "@/lib/types";
 import { PlayButton } from "./PlayButton";
 import { useT, type Key } from "@/i18n";
 
@@ -22,13 +23,15 @@ interface Props {
   anchor: HTMLElement;
   teacherId: TeacherId;
   audioId: string;
+  /** The student's own recording of the original words (when word timings are available). */
+  mine?: { audioKey: string; words: WordTiming[]; i0: number; i1: number };
   onEnter: () => void;
   onLeave: () => void;
 }
 
 const W = 300;
 
-export function CorrectionPopover({ segment, anchor, teacherId, audioId, onEnter, onLeave }: Props) {
+export function CorrectionPopover({ segment, anchor, teacherId, audioId, mine, onEnter, onLeave }: Props) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -56,25 +59,37 @@ export function CorrectionPopover({ segment, anchor, teacherId, audioId, onEnter
       className="rounded-xl border border-line bg-elevated p-3.5 shadow-2xl shadow-black/60"
       role="dialog"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CAT_STYLE[segment.error_category] ?? "bg-zinc-500/15 text-zinc-300"}`}>
-          {segment.error_category in CAT_STYLE ? t(`category.${segment.error_category}` as Key) : segment.error_category}
-        </span>
-        {segment.corrected && (
-          <PlayButton
-            variant="icon"
-            tone="success"
-            audioId={audioId}
-            label={t("correction.hearCorrect")}
-            resolveUrl={() => getTtsSource(teacherId, phrase, true)}
-          />
-        )}
-      </div>
+      <span className={`mb-2.5 inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${CAT_STYLE[segment.error_category] ?? "bg-zinc-500/15 text-zinc-300"}`}>
+        {segment.error_category in CAT_STYLE ? t(`category.${segment.error_category}` as Key) : segment.error_category}
+      </span>
 
-      <div className="mb-2 flex flex-wrap items-center gap-1.5 text-sm">
-        <span className="text-rose-400/70 line-through">{segment.original || t("correction.missing")}</span>
-        <span className="text-zinc-500">→</span>
-        <span className="font-medium text-emerald-400">{segment.corrected || t("correction.remove")}</span>
+      {/* Each play button sits in front of what it plays: the student's own words, then the correction. */}
+      <div className="mb-2.5 space-y-1.5 text-sm">
+        <div className="flex items-center gap-2">
+          {mine ? (
+            <PlayButton
+              variant="icon"
+              audioId={`${audioId}:mine`}
+              label={t("correction.hearMine")}
+              resolveUrl={async () => {
+                const clip = await myVoiceClip(mine.audioKey, mine.words, mine.i0, mine.i1);
+                if (!clip) throw new Error("clip unavailable");
+                return clip;
+              }}
+            />
+          ) : (
+            <span className="w-7 shrink-0" aria-hidden />
+          )}
+          <span className="text-rose-400/70 line-through">{segment.original || t("correction.missing")}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {segment.corrected ? (
+            <PlayButton variant="icon" tone="success" audioId={audioId} label={t("correction.hearCorrect")} resolveUrl={() => getTtsSource(teacherId, phrase, true)} />
+          ) : (
+            <span className="w-7 shrink-0" aria-hidden />
+          )}
+          <span className="font-medium text-emerald-400">{segment.corrected || t("correction.remove")}</span>
+        </div>
       </div>
 
       <p className="text-[13px] leading-relaxed text-zinc-300">{segment.explanation_pt}</p>

@@ -7,7 +7,7 @@ import { Avatar } from "./Avatar";
 import { Toggle } from "./Toggle";
 
 export function ChatHeader() {
-  const { activeTeacher, autoPlay, setAutoPlay, showTranslations, setShowTranslations, setSidebarOpen, kokoro, setVoiceDialogHidden } = useChat();
+  const { activeTeacher, autoPlay, setAutoPlay, showTranslations, setShowTranslations, setSidebarOpen } = useChat();
   const t = useTeacher(activeTeacher);
   const tr = useT();
   return (
@@ -23,11 +23,6 @@ export function ChatHeader() {
         </div>
       </div>
       <div className="flex items-center gap-4">
-        {kokoro && !kokoro.downloaded && (
-          <button onClick={() => setVoiceDialogHidden(false)} className="text-[11px] text-indigo-300 underline-offset-2 hover:underline">
-            {kokoro.error ? tr("header.voiceError") : tr("header.voiceDownloading", { pct: kokoro.pct })}
-          </button>
-        )}
         <SpeedControl />
         <Toggle checked={autoPlay} onChange={setAutoPlay} label={tr("header.autoPlay")} />
         <Toggle checked={showTranslations} onChange={setShowTranslations} label={tr("header.translations")} />

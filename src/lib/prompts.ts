@@ -86,7 +86,10 @@ export function noteIntro(heard?: string): string {
 ${heard ? `Your FIRST transcription of this recording was: "${heard}"
 ` : ""}Re-evaluate the recording with that knowledge:
 - raw_transcript: the words the student intended (as the note explains).
-- For EVERY word the note corrects (a word you transcribed differently before, or one that sounded like something else), add a "pronunciation" segment: original = what it actually sounded like (your first transcription's word, e.g. "Wow"), corrected = the intended word (e.g. "Well"), error_category "Pronúncia", explanation_pt = why it sounded like that word (which sound was missing, changed or added, e.g. the final "l" was dropped or the vowel was too open) and exactly how to say it (tongue, lips, vowel, stress). Do this even if the difference is small: the student wants to know why they were misunderstood.
+- For EVERY word the note corrects, listen again and decide which case it is, and always mark it (never let it silently become correct):
+  * They said the intended word but it SOUNDED like another one (misheard): a "pronunciation" segment: original = what it sounded like (your first transcription's word, e.g. "Wow"), corrected = the intended word (e.g. "Well"), error_category "Pronúncia", explanation_pt = why it sounded like that word (which sound was missing, changed or added, e.g. the final "l" was dropped or the vowel was too open) and exactly how to say it (tongue, lips, vowel, stress).
+  * They actually SAID a different word than they meant (a slip or wrong word choice): a "substitution" segment: original = what they said, corrected = what they meant, error_category "Vocabulário" or "Gramática", explanation_pt = why the intended word fits and how not to mix them up.
+  Do this even if the difference is small: the student wants to know why they were misunderstood.
 - Everything else is evaluated as usual. Do NOT evaluate or correct the note itself.
 Student's note:`;
 }

@@ -57,12 +57,15 @@ export interface TtsPayload {
 }
 
 /** Server-side Kokoro model state. Bytes are summed across all model files. */
+/** Download/load status of the local models the app needs: Kokoro (voices) and Whisper (word timing). */
 export interface KokoroStatus {
+  /** Every model is on disk. */
   downloaded: boolean;
   pct: number;
   loaded: number;
   total: number;
   error: string | null;
+  parts?: { id: "kokoro" | "whisper"; downloaded: boolean; loaded: number; total: number }[];
 }
 
 /**
@@ -72,6 +75,8 @@ export interface KokoroStatus {
 export type TurnEvent =
   | { type: "reply"; raw_transcript: string; english_text: string; portuguese_translation: string }
   | { type: "evaluation"; evaluation: Evaluation }
+  /** Word timings measured locally by Whisper (more precise than the evaluation's): replace them when present. */
+  | { type: "timings"; words: WordTiming[] }
   | { type: "error"; part: "reply" | "evaluation"; error: string };
 
 /** What the click-a-word card shows (all explanations in pt-BR, words and examples in English). */

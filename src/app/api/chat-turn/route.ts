@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isLevel } from "@/config/teachers";
 import { evaluateAudio, quickReply } from "@/lib/gemini";
 import { explainLang } from "@/lib/serverLang";
+import { whisperWordTimings } from "@/lib/whisperServer";
 import { getTeacher } from "@/lib/teacherStore";
 import type { HistoryTurn, TurnEvent } from "@/lib/types";
 
@@ -89,7 +90,13 @@ export async function POST(req: Request) {
             console.error("[chat-turn] evaluation", e);
             send({ type: "error", part: "evaluation", error: "Não foi possível analisar seu áudio. Tente novamente." });
           });
-        await Promise.all([reply, evaluation]);
+        // Precise word timings for "Minha voz", measured locally (not needed for re-checks: same recording).
+        const timings = !replyWanted
+          ? Promise.resolve()
+          : whisperWordTimings(input.audio)
+              .then((words) => words.length && send({ type: "timings", words }))
+              .catch((e) => console.error("[chat-turn] timings", e)); // the evaluation's timings remain as a fallback
+        await Promise.all([reply, evaluation, timings]);
         controller.close();
       },
     });

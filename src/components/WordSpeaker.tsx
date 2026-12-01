@@ -204,7 +204,7 @@ export function WordSpeaker() {
     const said = fix?.trim();
     if (!said || !card.msgId) return;
     usePlayer.getState().stop();
-    void recheckTurn(card.msgId, { text: `I said "${said}" here, but it was transcribed as "${card.text}".` });
+    void recheckTurn(card.msgId, { text: `Here I meant to say "${said}", but it was transcribed as "${card.text}".` });
     setCard(null);
   };
 

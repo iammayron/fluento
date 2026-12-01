@@ -96,19 +96,21 @@ function cleanCorrected(text: string): string {
 const spoken = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
 
 /**
- * Word timings are only useful if they map 1:1 onto the transcript words (the UI replays word i of the
- * student's recording), so anything that doesn't line up is dropped rather than guessed.
+ * Word timings, kept in order with their own word text. The UI matches them to the transcript words by text
+ * (see alignWords), so a count that differs slightly from the transcript no longer throws them all away.
+ * Out-of-order or impossible times mean the list can't be trusted: dropped.
  */
-function cleanTimings(v: unknown, raw: string): WordTiming[] {
-  const words = raw.split(/\s+/).filter(Boolean);
-  if (!Array.isArray(v) || v.length !== words.length) return [];
+function cleanTimings(v: unknown): WordTiming[] {
+  if (!Array.isArray(v)) return [];
   const out: WordTiming[] = [];
   let last = 0;
-  for (let i = 0; i < v.length; i++) {
-    const t = v[i] as Record<string, unknown> | null;
+  for (const item of v) {
+    const t = item as Record<string, unknown> | null;
     const start = Number(t?.start), end = Number(t?.end);
+    const word = typeof t?.word === "string" ? t.word.trim() : "";
+    if (!word) continue;
     if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start || start < last - 0.5) return [];
-    out.push({ word: words[i], start, end });
+    out.push({ word, start, end });
     last = start;
   }
   return out;
@@ -170,7 +172,7 @@ export function sanitizeEvaluation(raw: unknown, lang: keyof typeof TIPS = "pt")
 
   return {
     raw_transcript: rawTranscript,
-    word_timings: cleanTimings(o.word_timings, rawTranscript),
+    word_timings: cleanTimings(o.word_timings),
     corrected_full_sentence: cleanCorrected(corrected || rawTranscript),
     portuguese_translation: str(o.portuguese_translation),
     diff_segments: markFluency(
