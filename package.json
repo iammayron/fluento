@@ -13,7 +13,9 @@
     "prepare": "simple-git-hooks",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:up": "docker compose up -d"
+    "db:up": "docker compose up -d postgres s3 s3-init",
+    "docker:up": "docker compose --env-file .env.local up -d --build",
+    "docker:down": "docker compose down"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

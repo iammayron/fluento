@@ -1,33 +1,76 @@
-# Dev services: `docker compose up -d`
+# Whole stack:   npm run docker:up   (= docker compose --env-file .env.local up -d --build) → http://localhost:3000
+# Dev services:  npm run db:up       (Postgres + S3 only, for `npm run dev`)
+# Openship (friday) deploys this same file from main.
+name: fluento
+
 services:
   postgres:
     image: postgres:17
     container_name: fluento-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: fluento
-      POSTGRES_PASSWORD: fluento
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fluento}
       POSTGRES_DB: fluento
-    ports: ["5433:5432"]
+    ports: ["5433:5432"] # 5432 is often a local Postgres
     volumes: [fluento-pg:/var/lib/postgresql/data]
-  # S3-compatible storage (MinIO's Docker images are no longer published). Console: http://localhost:9011 (host ports 9010/9011: 9000 is often taken by a native MinIO)
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "fluento"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible storage (MinIO's Docker images are no longer published). Console: http://localhost:9011
   s3:
     image: rustfs/rustfs:latest
     container_name: fluento-s3
+    restart: unless-stopped
     environment:
-      RUSTFS_ACCESS_KEY: fluento
-      RUSTFS_SECRET_KEY: fluento-secret
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-fluento}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-fluento-secret}
       RUSTFS_CONSOLE_ENABLE: "true"
-    ports: ["9010:9000", "9011:9001"]
+    ports: ["9010:9000", "9011:9001"] # 9000 is often a native MinIO
     volumes: [fluento-s3:/data]
+
   # Creates the private bucket once storage is up, then exits.
   s3-init:
     image: amazon/aws-cli:latest
+    restart: "no"
     depends_on: [s3]
     environment:
-      AWS_ACCESS_KEY_ID: fluento
-      AWS_SECRET_ACCESS_KEY: fluento-secret
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-fluento}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-fluento-secret}
       AWS_DEFAULT_REGION: us-east-1
     entrypoint: ["sh", "-c", "until aws --endpoint-url http://s3:9000 s3api head-bucket --bucket fluento 2>/dev/null || aws --endpoint-url http://s3:9000 s3 mb s3://fluento; do sleep 1; done"]
+
+  # The Next.js app. Applies DB migrations on start (src/instrumentation.ts).
+  app:
+    container_name: fluento-app
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      s3-init: { condition: service_completed_successfully }
+    ports: ["${APP_PORT:-3000}:3000"]
+    volumes: [fluento-models:/app/models]
+    environment:
+      DATABASE_URL: postgres://fluento:${POSTGRES_PASSWORD:-fluento}@postgres:5432/fluento
+      S3_ENDPOINT: http://s3:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: fluento
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-fluento}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-fluento-secret}
+      AUTH_URL: ${AUTH_URL:-http://localhost:3000}
+      AUTH_TRUST_HOST: "true"
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:?set AUTH_GOOGLE_ID}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:?set AUTH_GOOGLE_SECRET}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?set GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GEMINI_THINKING_BUDGET: ${GEMINI_THINKING_BUDGET:-512}
+      GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-}
+
 volumes:
   fluento-pg:
   fluento-s3:
+  fluento-models:

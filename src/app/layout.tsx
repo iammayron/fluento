@@ -6,6 +6,8 @@ import { StopAudioOnNavigate } from "@/components/providers/StopAudioOnNavigate"
 const description = "Converse em inglês por voz com professores de IA e veja suas correções, palavra por palavra.";
 
 export const metadata: Metadata = {
+  // Absolute OG/icon URLs: the public origin (AUTH_URL is set per environment).
+  metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
   title: { default: "Fluento — Inglês por voz", template: "%s · Fluento" },
   description,
   applicationName: "Fluento",
