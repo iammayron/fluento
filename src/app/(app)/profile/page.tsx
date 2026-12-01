@@ -34,7 +34,7 @@ export default function ProfilePage() {
 
   return (
     <PageShell backHref="/app" backLabel={t("menu.backToChat")} title={t("profile.title")}>
-      <div className="max-w-xl space-y-6 pb-12">
+      <div className="space-y-6 pb-12">
         {user && (
           <Card className="p-5">
             <div className="flex items-center gap-4">

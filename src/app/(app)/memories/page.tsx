@@ -9,7 +9,7 @@ export default function MemoriesPage() {
   const t = useT();
   return (
     <PageShell backHref="/app" backLabel={t("menu.backToChat")} title={t("memories.title")}>
-      <Card className="max-w-xl p-6">
+      <Card className="p-6">
         <div className="flex items-center gap-2">
           <Brain className="h-5 w-5 text-fg-subtle" aria-hidden />
           <Badge>{t("memories.soon")}</Badge>
