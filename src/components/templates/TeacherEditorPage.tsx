@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
-import { loadTeachers } from "@/lib/teachersClient";
+import { isSeedTeacher } from "@/config/teachers";
 import { useChat } from "@/store/chat";
 import { Button } from "@/components/atoms/Button";
 import { TeacherForm } from "@/components/organisms/TeacherForm";
@@ -15,11 +15,15 @@ export function TeacherEditorPage({ id, openAssistant = false }: { id?: string; 
   const router = useRouter();
   const [assistantOpen, setAssistantOpen] = useState(openAssistant);
   const teachers = useChat((s) => s.teachers);
-  const [loaded, setLoaded] = useState(teachers.length > 0);
-  const teacher = id ? teachers.find((t) => t.id === id) : undefined;
+  // TeacherForm reads the teacher list (free colours), so it waits for the user's data.
+  const hydrated = useChat((s) => s.hydrated);
+  const [failed, setFailed] = useState(false);
+  const loaded = hydrated || failed;
+  // Seeds are read-only: their edit page is "not found".
+  const teacher = id && !isSeedTeacher(id) ? teachers.find((t) => t.id === id) : undefined;
 
   useEffect(() => {
-    loadTeachers().finally(() => setLoaded(true));
+    useChat.getState().hydrate().catch(() => setFailed(true));
   }, []);
 
   const back = () => router.push("/teachers");
@@ -39,8 +43,8 @@ export function TeacherEditorPage({ id, openAssistant = false }: { id?: string; 
         )
       }
     >
-      {id && !teacher ? (
-        <p className="text-sm text-fg-subtle">{loaded ? tr("editor.notFound") : tr("common.loading")}</p>
+      {!hydrated || (id && !teacher) ? (
+        <p className="text-sm text-fg-subtle">{failed ? tr("data.loadError") : loaded ? tr("editor.notFound") : tr("common.loading")}</p>
       ) : (
         <TeacherForm key={id ?? "new"} initial={teacher} onDone={back} assistantOpen={assistantOpen} onAssistantClose={() => setAssistantOpen(false)} />
       )}

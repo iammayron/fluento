@@ -1,6 +1,6 @@
 import seedTeachers from "./seed-teachers.json";
 
-/** Teachers are user-managed (data/teachers.json), so ids are plain strings. */
+/** Teachers are user-managed (Postgres `teachers`, per user), so ids are plain strings. */
 export type TeacherId = string;
 export type Level = "beginner" | "intermediate" | "advanced";
 
@@ -24,14 +24,15 @@ export interface Teacher {
   /** Literal Tailwind classes (must be literal so Tailwind can see them) */
   avatarGradient: string;
   accentText: string;
-  /** Generated portrait: /avatars/<id>.webp (shipped) or /api/avatars/<file> (generated in the app). Falls back to the gradient. */
+  /** Generated portrait: /avatars/<id>.webp (shipped) or /api/avatars/<userId>/<file> (generated in the app, in S3). Falls back to the gradient. */
   avatarUrl?: string;
 }
 
-/** Seeds data/teachers.json on first run (shipped with the project). After that the file is the source of truth. */
+/** Shipped with the project, shared by every user and read-only (never stored in the DB). */
 const SEED = seedTeachers as Teacher[];
 
 export const DEFAULT_TEACHERS: Teacher[] = SEED;
+export const isSeedTeacher = (id: TeacherId) => SEED.some((t) => t.id === id);
 
 export const DEFAULT_TEACHER: TeacherId = "mayron";
 
@@ -142,7 +143,8 @@ export function validateTeacher(input: unknown, id: string): Teacher | string {
   t.avatarGradient = color.gradient;
   t.accentText = color.text;
   const url = s(o.avatarUrl, 120);
-  if (/^\/(avatars|api\/avatars)\/[a-z0-9-]+\.webp$/.test(url)) t.avatarUrl = url;
+  // Shipped: /avatars/<file>. Generated: /api/avatars/<userId>/<file>.
+  if (/^\/(avatars|api\/avatars\/[a-z0-9-]+)\/[a-z0-9-]+\.webp$/.test(url)) t.avatarUrl = url;
 
   if (!t.name) return "teacher.err.name";
   if (!t.city) return "teacher.err.city";

@@ -7,7 +7,8 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { TeacherRow } from "@/components/molecules/TeacherRow";
 import { PageShell } from "@/components/templates/PageShell";
-import { deleteTeacher, loadTeachers } from "@/lib/teachersClient";
+import { isSeedTeacher } from "@/config/teachers";
+import { deleteTeacher } from "@/lib/teachersClient";
 import { useChat } from "@/store/chat";
 import { useT } from "@/i18n";
 
@@ -20,7 +21,7 @@ export default function TeachersPage() {
   const confirming = teachers.find((t) => t.id === confirmId);
 
   useEffect(() => {
-    loadTeachers().catch(() => setError(tr("teachers.loadError")));
+    useChat.getState().hydrate().catch(() => setError(tr("teachers.loadError")));
   }, []);
 
   const remove = async (id: string) => {
@@ -59,6 +60,8 @@ export default function TeachersPage() {
               teacher={t}
               subtitle={[t.tagline || t.vibe, `${t.city}, ${t.country}`].filter(Boolean).join(" · ")}
               trailing={
+                // The shipped teachers are shared and read-only.
+                !isSeedTeacher(t.id) && (
                 <div className="flex items-center gap-1">
                   <Link
                     href={`/teachers/${t.id}`}
@@ -70,13 +73,12 @@ export default function TeachersPage() {
                   <IconButton
                     size="md"
                     onClick={() => setConfirmId(t.id)}
-                    disabled={teachers.length === 1}
-                    title={teachers.length === 1 ? tr("form.keepOne") : undefined}
                     aria-label={tr("teachers.delete", { name: t.name })}
                   >
                     <Trash2 className="h-4 w-4" />
                   </IconButton>
                 </div>
+                )
               }
             />
           </li>

@@ -1,5 +1,5 @@
 import { evaluateAudio, quickReply } from "@/lib/gemini";
-import { fail, levelOr, readAudio, str, withErrors } from "@/lib/http";
+import { fail, levelOr, readAudio, requireUser, str, withErrors } from "@/lib/http";
 import { explainLang } from "@/lib/serverLang";
 import { whisperWordTimings } from "@/lib/whisperServer";
 import { getTeacher } from "@/lib/teacherStore";
@@ -23,10 +23,12 @@ function parseHistory(v: FormDataEntryValue | null): HistoryTurn[] {
 }
 
 export const POST = withErrors("chat-turn", "Não foi possível processar seu áudio. Tente novamente.", async (req: Request) => {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   const form = await req.formData();
   const audio = await readAudio(form, "audio");
   if ("error" in audio) return fail(audio.error, audio.status);
-  const teacher = await getTeacher(form.get("teacherId"));
+  const teacher = await getTeacher(u.userId, form.get("teacherId"));
   if (!teacher) return fail("Professor inválido.");
 
   // Optional clarifying note when the student re-checks a turn.
@@ -47,7 +49,7 @@ export const POST = withErrors("chat-turn", "Não foi possível processar seu á
     level: levelOr(form.get("level")),
     history: parseHistory(form.get("history")),
   };
-  const lang = await explainLang(); // explanations follow the app language
+  const lang = await explainLang(u.userId); // explanations follow the app language
   const replyWanted = form.get("only") !== "evaluation"; // re-checks ("Adicionar contexto") only need corrections
 
   // Two Gemini calls in parallel, streamed as NDJSON as each one finishes:

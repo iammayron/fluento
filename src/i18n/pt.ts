@@ -294,6 +294,8 @@ export const pt = {
   "login.agree": "Ao entrar, você concorda com os {terms} e a {privacy}.",
   "login.termsLink": "Termos de uso",
   "login.privacyLink": "Política de privacidade",
+  // --- data ---
+  "data.loadError": "Não foi possível carregar seus dados. Recarregue a página.",
 } as const;
 
 export type Key = keyof typeof pt;

@@ -3,6 +3,7 @@ import { MAX_AUDIO_BYTES } from "@/lib/http";
 import { POST } from "./route";
 
 vi.mock("@/lib/gemini", () => ({ assessPlacementAnswer: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ auth: async () => ({ user: { id: "u1" } }) }));
 
 test("413 for oversized audio", async () => {
   const form = new FormData();

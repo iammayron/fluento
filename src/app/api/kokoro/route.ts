@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { kokoroStatus, loadKokoro } from "@/lib/kokoroServer";
+import { requireUser } from "@/lib/http";
 import type { KokoroStatus } from "@/lib/types";
 import { loadWhisper, whisperStatus } from "@/lib/whisperServer";
 
@@ -26,11 +27,15 @@ function status(): KokoroStatus {
 }
 
 export async function GET() {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   return NextResponse.json(status());
 }
 
 /** Starts downloading/loading both models in the background (idempotent) and returns the status. */
 export async function POST() {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   loadKokoro().catch((e) => console.error("[kokoro]", e));
   loadWhisper().catch((e) => console.error("[whisper]", e));
   return NextResponse.json(status());

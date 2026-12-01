@@ -156,10 +156,11 @@ export async function submitTurn(rec: { blob: Blob; durationMs: number }) {
   const history = toHistory(session.messages);
   const studentId = uid();
   const replyId = uid();
-  const audioKey = `user:${studentId}`;
+  const audioKey = studentId; // the recording's id in /api/recordings
 
   // Optimistic UI: the student's bubble and the teacher's placeholder appear instantly.
-  await saveBlob(audioKey, rec.blob);
+  // Uploaded in the background: replay works from memory right away, the upload only matters after a reload.
+  void saveBlob(audioKey, rec.blob).catch((e) => console.warn("[recording]", e));
   addMessage(sessionId, { id: studentId, role: "student", audioKey, durationMs: rec.durationMs, status: "pending" });
   addMessage(sessionId, { id: replyId, role: "teacher", text: "", translation: "", status: "pending" });
 

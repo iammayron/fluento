@@ -34,9 +34,9 @@ On first launch the server downloads the Kokoro model (~325 MB) into `models/`; 
 ## Where data lives
 
 - `src/config/seed-teachers.json` + `public/avatars/`: the teachers that ship with the project.
-- `data/teachers.json` + `data/avatars/`: your teachers and generated portraits (created on first run, git-ignored).
+- Postgres (Drizzle, `src/db/schema.ts`): users, settings, placement result, conversations and your own teachers. `npm run db:up` starts it (port 5433) with S3; `npm run db:migrate` applies `drizzle/`.
+- S3-compatible storage (`src/lib/s3.ts`): your recordings, generated portraits and the teacher-voice cache.
 - `models/`: the Kokoro voice model (git-ignored).
-- Browser localStorage: settings, placement result and conversation history. IndexedDB: your recordings and cached teacher audio.
 
 ## Structure
 
@@ -46,10 +46,9 @@ On first launch the server downloads the Kokoro model (~325 MB) into `models/`; 
 - `src/lib/teacherAssistant.ts`, `src/components/TeacherAssistant.tsx`: the "Criar com IA / Editar com IA" chat.
 - `src/components/WordSpeaker.tsx`, `src/lib/myVoice.ts`: click-a-word card and "Minha voz" replay (Gemini word timings, snapped to silence).
 - `src/i18n/`: interface translations (`pt.ts` is the source of keys, `en.ts` must match it).
-- `src/store/chat.ts`: app state (Zustand), persisted to localStorage.
+- `src/store/chat.ts`: app state (Zustand), loaded from `/api/state` and saved through the API.
 
 ## Notes
 
 - Kokoro only has American and British voices, so regional accents (Australian, Scottish, Brummie) come from each teacher's words and expressions rather than the voice itself.
-- No auth or rate limiting yet: add both before exposing the API publicly.
-- Internal storage keys still use the old `fala-ai` prefix on purpose: renaming them would wipe existing settings, history and recordings.
+- No rate limiting yet: add it before exposing the API publicly.

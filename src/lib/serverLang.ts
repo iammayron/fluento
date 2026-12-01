@@ -1,11 +1,14 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { users } from "@/db/schema";
 
 export type ExplainLang = "pt" | "en";
 
-/** The app language the student picked (set as the `fala-lang` cookie by AppLanguage). Portuguese by default. */
-export async function explainLang(): Promise<ExplainLang> {
-  return (await cookies()).get("fala-lang")?.value === "en" ? "en" : "pt";
+/** The app language the student picked (prefs.uiLang). Portuguese by default. */
+export async function explainLang(userId: string): Promise<ExplainLang> {
+  const [row] = await db.select({ prefs: users.prefs }).from(users).where(eq(users.id, userId)).limit(1);
+  return row?.prefs.uiLang === "en" ? "en" : "pt";
 }
 
 /** Appended to a prompt when explanations should be in English instead of Portuguese. */

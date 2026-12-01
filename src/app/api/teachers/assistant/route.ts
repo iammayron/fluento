@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fail, readJson, withErrors } from "@/lib/http";
+import { fail, readJson, requireUser, withErrors } from "@/lib/http";
 import { assistantTurn, type AssistantPatch } from "@/lib/teacherAssistant";
 
 export const runtime = "nodejs";
@@ -7,6 +7,8 @@ export const maxDuration = 60;
 
 /** Teacher-builder chat. Body: { lang: "pt" | "en", messages: {role, text}[], draft: AssistantPatch }. */
 export const POST = withErrors("teachers/assistant", "O assistente não conseguiu responder. Tente de novo.", async (req: Request) => {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   const b = await readJson(req);
   const lang = b.lang === "en" ? "en" : "pt";
   const messages = (Array.isArray(b.messages) ? b.messages : [])

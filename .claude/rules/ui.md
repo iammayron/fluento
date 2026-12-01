@@ -31,7 +31,7 @@ Dark-only, no CSS variables. Tints are opacity modifiers on a token (`bg-accent/
 | `text-warning` | #FCD34D | warnings |
 | `text-2xs` / `text-3xs` | 11px / 10px | eyebrows, hints, chips / badges, kbd |
 
-**No raw palette colors** (`zinc-`, `indigo-`, `rose-`, `emerald-`, …) outside two exceptions: `CAT_STYLE` (ErrorCategory contract) and `TEACHER_COLORS` (persisted gradients). If no token fits, add one here and in the config instead.
+**No raw palette colors** (`zinc-`, `indigo-`, `rose-`, `emerald-`, …) outside two exceptions: `CAT_STYLE` (ErrorCategory contract) and `TEACHER_COLORS` (saved gradients). If no token fits, add one here and in the config instead.
 
 ## Atomic layout (`src/components/`)
 
@@ -63,4 +63,4 @@ Rules:
 - Icons: `lucide-react`. Motion: `framer-motion`, short and interruptible.
 - Clickable words use the `data-speak` / `data-word` / `data-w` attributes picked up by the global `WordSpeaker` listener; don't add a second click handler.
 - Audio plays through `usePlayer` (`src/store/player.ts`, one shared element). Don't create `new Audio()` in components. Use `PlayButton` (`variant pill|icon`) for audio and `Toggle` for switches.
-- Persisted store fields (`src/store/chat.ts` `partialize`) have no migration: new fields need defaults that work when old saved state lacks them.
+- Saved store fields (`Prefs` in `src/db/schema.ts`, loaded by `hydrate()`) have no migration: new fields need store defaults that work when old rows lack them, and a rule in `cleanPrefs` (`lib/userData.ts`).

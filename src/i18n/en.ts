@@ -293,4 +293,6 @@ export const en: Record<Key, string> = {
   "login.agree": "By signing in you agree to the {terms} and the {privacy}.",
   "login.termsLink": "Terms of use",
   "login.privacyLink": "Privacy policy",
+  // --- data ---
+  "data.loadError": "Couldn't load your data. Reload the page.",
 };

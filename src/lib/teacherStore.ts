@@ -1,34 +1,44 @@
 import "server-only";
-import fs from "node:fs/promises";
-import path from "node:path";
+import { and, asc, eq } from "drizzle-orm";
 import { DEFAULT_TEACHERS, type Teacher } from "@/config/teachers";
+import { db } from "@/db";
+import { conversations, teachers } from "@/db/schema";
 
-const FILE = path.join(process.cwd(), "data", "teachers.json");
+/** Shipped teachers are read-only and shared; a user's own live in Postgres. */
+const mine = (userId: string, id: string) => and(eq(teachers.userId, userId), eq(teachers.id, id));
 
-/** All teachers. Seeds the file with the built-in four on first run. */
-export async function listTeachers(): Promise<Teacher[]> {
-  try {
-    return JSON.parse(await fs.readFile(FILE, "utf8")) as Teacher[];
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    await saveTeachers(DEFAULT_TEACHERS);
-    return DEFAULT_TEACHERS;
-  }
+/** The seeds, then the user's own teachers (oldest first). */
+export async function listTeachers(userId: string): Promise<Teacher[]> {
+  const rows = await db.select({ data: teachers.data }).from(teachers).where(eq(teachers.userId, userId)).orderBy(asc(teachers.createdAt));
+  return [...DEFAULT_TEACHERS, ...rows.map((r) => r.data)];
 }
 
-export async function getTeacher(id: unknown): Promise<Teacher | null> {
+/** A seed or one of the user's teachers; null for anything else (including another user's). */
+export async function getTeacher(userId: string, id: unknown): Promise<Teacher | null> {
   if (typeof id !== "string") return null;
-  return (await listTeachers()).find((t) => t.id === id) ?? null;
+  const seed = DEFAULT_TEACHERS.find((t) => t.id === id);
+  if (seed) return seed;
+  const [row] = await db.select({ data: teachers.data }).from(teachers).where(mine(userId, id)).limit(1);
+  return row?.data ?? null;
 }
 
-/** Write to a temp file then rename, so a crash mid-write never leaves half a JSON file. */
-export async function saveTeachers(list: Teacher[]) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(list, null, 2));
-  await fs.rename(tmp, FILE);
+export async function insertTeacher(userId: string, t: Teacher) {
+  await db.insert(teachers).values({ userId, id: t.id, data: t });
 }
 
+/** false when the user has no teacher with that id. */
+export async function updateTeacher(userId: string, t: Teacher): Promise<boolean> {
+  return (await db.update(teachers).set({ data: t }).where(mine(userId, t.id)).returning({ id: teachers.id })).length > 0;
+}
+
+/** Also deletes the teacher's conversations. false when the user has no teacher with that id. */
+export async function deleteTeacher(userId: string, id: string): Promise<boolean> {
+  const gone = (await db.delete(teachers).where(mine(userId, id)).returning({ id: teachers.id })).length > 0;
+  if (gone) await db.delete(conversations).where(and(eq(conversations.userId, userId), eq(conversations.teacherId, id)));
+  return gone;
+}
+
+/** A slug of the name that no teacher in `taken` (seeds + the user's own, from listTeachers) uses. */
 export function newTeacherId(name: string, taken: Teacher[]): string {
   const base =
     name

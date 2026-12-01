@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { CEFRS, PLACEMENT_QUESTIONS, type Cefr, type PlacementAnswerNote, type PlacementResult } from "@/config/placement";
 import { summarizePlacement } from "@/lib/gemini";
-import { readJson, withErrors } from "@/lib/http";
+import { eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { fail, readJson, requireUser, withErrors } from "@/lib/http";
 import { explainLang } from "@/lib/serverLang";
+import { cleanPlacement } from "@/lib/userData";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -17,9 +21,11 @@ function cleanNote(v: unknown): PlacementAnswerNote | null {
 
 /** Step 2: JSON { notes: (PlacementAnswerNote | null)[] } -> final level. null = skipped. */
 export const POST = withErrors("placement", "Não foi possível avaliar o teste. Tente novamente.", async (req: Request) => {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
   const body = await readJson<{ notes: unknown[] }>(req);
   const notes = PLACEMENT_QUESTIONS.map((_, i) => cleanNote(body.notes?.[i]));
-  const lang = await explainLang();
+  const lang = await explainLang(u.userId);
   if (notes.every((n) => !n)) {
     const en = lang === "en";
     const none: PlacementResult = {
@@ -35,4 +41,17 @@ export const POST = withErrors("placement", "Não foi possível avaliar o teste.
     return NextResponse.json(none);
   }
   return NextResponse.json(await summarizePlacement(notes, lang));
+});
+
+/** Saves the student's placement result (body: PlacementResult) and sets their level from it. */
+export const PUT = withErrors("placement", "Não foi possível salvar o resultado do teste.", async (req: Request) => {
+  const u = await requireUser();
+  if (u instanceof Response) return u;
+  const placement = cleanPlacement(await readJson(req));
+  if (!placement) return fail("Requisição inválida.");
+  await db
+    .update(users)
+    .set({ placement, prefs: sql`${users.prefs} || ${JSON.stringify({ level: placement.level })}::jsonb` })
+    .where(eq(users.id, u.userId));
+  return NextResponse.json({ ok: true });
 });
