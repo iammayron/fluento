@@ -43,7 +43,7 @@ Use the `contract-auditor` agent after touching any of these; `/ai-field` and `/
 - **Never rename the storage keys** `fala-ai-settings` (store/chat.ts), `fala-ai-audio` (IndexedDB, lib/audioStore.ts), `fala-ai-assistant-lang`, or the `fala-lang` cookie (serverLang.ts ↔ AppLanguage.tsx). Renaming wipes saved settings, history and recordings. A hook blocks it.
 - `data/` (teachers.json, avatars) and `models/` are written at runtime and git-ignored. Edit `src/config/seed-teachers.json` / `public/avatars/` for shipped teachers. A hook blocks edits under `data/` and `models/`.
 - Persisted Zustand state has no `version`/`migrate`: a shape change to a persisted field must tolerate old data on rehydrate.
-- `import "server-only"` guards gemini, teacherStore, teacherAssistant, serverLang, kokoroServer, whisperServer, avatarGen. Client code may only `import type` from them. `geminiSchema`, `prompts`, `sanitize` are server-used but unguarded: don't import them client-side.
+- `import "server-only"` guards gemini, teacherStore, teacherAssistant, serverLang, kokoroServer, whisperServer, avatarGen, http. Client code may only `import type` from them. `geminiSchema`, `prompts`, `sanitize` are server-used but unguarded: don't import them client-side.
 - `seed-teachers.json` is bundled into the client (`DEFAULT_TEACHERS` in store/chat.ts): no secrets there.
 - `.npmrc` skips onnxruntime-node's CUDA download; keep it. `next.config.mjs` `serverExternalPackages` must keep kokoro-js, @huggingface/transformers, onnxruntime-node.
 - Whisper wants 16 kHz/16-bit mono WAV (client converts in `lib/wav.ts`); anything else silently yields no timings.
