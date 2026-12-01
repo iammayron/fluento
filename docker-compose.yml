@@ -1,6 +1,6 @@
 # Whole stack:   npm run docker:up   (= docker compose --env-file .env.local up -d --build) → http://localhost:3000
 # Dev services:  npm run db:up       (Postgres + S3 only, for `npm run dev`)
-# Openship (friday) deploys this same file from main.
+# Openship (friday) deploys this same file from main; host ports there come from APP_PORT / POSTGRES_HOST_PORT / S3_*_HOST_PORT in its env.
 name: fluento
 
 services:
@@ -12,7 +12,7 @@ services:
       POSTGRES_USER: fluento
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fluento}
       POSTGRES_DB: fluento
-    ports: ["5433:5432"] # 5432 is often a local Postgres
+    ports: ["${POSTGRES_HOST_PORT:-5433}:5432"] # 5432 is often a local Postgres
     volumes: [fluento-pg:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "fluento"]
@@ -29,7 +29,7 @@ services:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-fluento}
       RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-fluento-secret}
       RUSTFS_CONSOLE_ENABLE: "true"
-    ports: ["9010:9000", "9011:9001"] # 9000 is often a native MinIO
+    ports: ["${S3_HOST_PORT:-9010}:9000", "${S3_CONSOLE_HOST_PORT:-9011}:9001"] # 9000 is often a native MinIO
     volumes: [fluento-s3:/data]
 
   # Creates the private bucket once storage is up, then exits.
