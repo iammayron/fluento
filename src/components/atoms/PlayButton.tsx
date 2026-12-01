@@ -1,6 +1,7 @@
 "use client";
 import { Loader2, Pause, Play } from "lucide-react";
 import type { PlaySource } from "@/lib/ttsClient";
+import { cn } from "@/lib/cn";
 import { usePlayer } from "@/store/player";
 import { useT } from "@/i18n";
 
@@ -22,8 +23,8 @@ export function PlayButton({ audioId, resolveUrl, label, variant = "pill", disab
   const Icon = loading ? Loader2 : playing ? Pause : Play;
   const toneCls =
     tone === "success"
-      ? "border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
-      : "border-line text-zinc-300 hover:bg-white/5";
+      ? "border-correct/30 text-correct hover:bg-correct/10"
+      : "border-line text-fg-muted hover:bg-white/5";
 
   return (
     <button
@@ -31,9 +32,13 @@ export function PlayButton({ audioId, resolveUrl, label, variant = "pill", disab
       disabled={disabled}
       onClick={() => toggle(audioId, resolveUrl)}
       aria-label={label ?? (playing ? t("play.pause") : t("play.listen"))}
-      className={`inline-flex items-center gap-1.5 rounded-full border text-xs font-medium transition disabled:opacity-40 disabled:pointer-events-none ${toneCls} ${
-        variant === "icon" ? "h-7 w-7 justify-center" : "h-8 px-3"
-      } ${playing ? "bg-white/5" : ""} ${className}`}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border text-xs font-medium transition disabled:pointer-events-none disabled:opacity-50",
+        toneCls,
+        variant === "icon" ? "h-7 w-7 justify-center" : "h-8 px-3",
+        playing && "bg-white/5",
+        className,
+      )}
     >
       <Icon className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} fill={playing ? "currentColor" : "none"} />
       {variant === "pill" && label}

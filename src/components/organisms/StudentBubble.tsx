@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Languages, Loader2, Mic } from "lucide-react";
+import { AlertCircle, CheckCircle2, Mic } from "lucide-react";
 import { motion } from "framer-motion";
 import type { TeacherId } from "@/config/teachers";
 import { getBlobUrl } from "@/lib/audioStore";
@@ -9,6 +9,8 @@ import { useChat, type StudentMessage } from "@/store/chat";
 import { ContextNote } from "./ContextNote";
 import { DiffTranscript } from "./DiffTranscript";
 import { PlayButton } from "@/components/atoms/PlayButton";
+import { Spinner } from "@/components/atoms/Spinner";
+import { TranslationToggle } from "@/components/molecules/TranslationToggle";
 import { useT } from "@/i18n";
 
 function Shimmer() {
@@ -20,7 +22,7 @@ function Shimmer() {
           <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/10 to-transparent" />
         </div>
       ))}
-      <p className="pt-1 text-xs text-zinc-500">{t("student.listening")}</p>
+      <p className="pt-1 text-xs text-fg-faint">{t("student.listening")}</p>
     </div>
   );
 }
@@ -39,7 +41,7 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
       <div className="w-full max-w-[92%] rounded-2xl rounded-br-md border border-line bg-elevated p-4 sm:max-w-[85%]">
-        <div className="mb-2.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+        <div className="mb-2.5 flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wide text-fg-faint">
           <Mic className="h-3 w-3" /> {t("student.you")} · {secs}s
         </div>
 
@@ -47,9 +49,9 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
           (msg.liveTranscript ? (
             // The teacher already answered: show what they said while the corrections are worked out.
             <div>
-              <p className="text-[15px] leading-8 text-zinc-100">{msg.liveTranscript}</p>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("student.checking")}
+              <p className="text-[15px] leading-8 text-fg">{msg.liveTranscript}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-fg-faint">
+                <Spinner /> {t("student.checking")}
               </p>
             </div>
           ) : (
@@ -57,7 +59,7 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
           ))}
 
         {msg.status === "error" && (
-          <p className="flex items-center gap-2 text-sm text-rose-300">
+          <p className="flex items-center gap-2 text-sm text-error">
             <AlertCircle className="h-4 w-4 shrink-0" /> {msg.error}
           </p>
         )}
@@ -70,7 +72,7 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
         )}
 
         {ready && !hasErrors && msg.segments && msg.segments.length > 0 && (
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-400">
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-correct">
             <CheckCircle2 className="h-3.5 w-3.5" /> {t("student.perfect")}
           </p>
         )}
@@ -94,28 +96,19 @@ export function StudentBubble({ msg, teacherId }: { msg: StudentMessage; teacher
             resolveUrl={() => getTtsSource(teacherId, msg.correctedSentence ?? "")}
           />
           {msg.translation && (
-            <button
-              type="button"
-              onClick={() => setShowOne((v) => !v)}
-              aria-pressed={showOne}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-xs text-zinc-400 transition hover:bg-white/5 ${
-                showOne || showAll ? "bg-white/5 text-zinc-200" : ""
-              }`}
-            >
-              <Languages className="h-3.5 w-3.5" /> PT
-            </button>
+            <TranslationToggle pressed={showOne} showing={showOne || showAll} onToggle={() => setShowOne((v) => !v)} />
           )}
           <ContextNote teacherId={teacherId} messageId={msg.id} disabled={msg.status === "pending"} onOpenChange={setNoting} />
         </div>
 
         {msg.context && (
-          <p className="mt-2 text-[11px] text-zinc-500">
-            {t("student.recheckedWith")} <span className="text-zinc-400">{msg.context}</span>
+          <p className="mt-2 text-2xs text-fg-faint">
+            {t("student.recheckedWith")} <span className="text-fg-subtle">{msg.context}</span>
           </p>
         )}
 
         {ready && msg.translation && (showAll || showOne) && (
-          <p className="mt-3 border-t border-line pt-3 text-sm italic text-zinc-400">{msg.translation}</p>
+          <p className="mt-3 border-t border-line pt-3 text-sm italic text-fg-subtle">{msg.translation}</p>
         )}
       </div>
     </motion.div>

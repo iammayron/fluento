@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
+import { cn } from "@/lib/cn";
 import { markWords } from "@/lib/wordHighlight";
 import { usePlayer } from "@/store/player";
 
@@ -37,7 +38,7 @@ export function Karaoke({ text, audioId, className = "" }: { text: string; audio
           <span key={i}>
             <span
               data-word
-              className={`cursor-pointer ${active ? "text-white" : done ? "text-zinc-300" : ""}`}
+              className={cn("cursor-pointer", active ? "text-white" : done && "text-fg-muted")}
             >
               {w}
             </span>

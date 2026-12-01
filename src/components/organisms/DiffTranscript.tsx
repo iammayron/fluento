@@ -89,11 +89,11 @@ export function DiffTranscript({ segments, teacherId, messageId, timed, audioKey
   );
 
   if (segments.length === 0) {
-    return <p className="text-sm italic text-zinc-500">{tr("diff.empty")}</p>;
+    return <p className="text-sm italic text-fg-faint">{tr("diff.empty")}</p>;
   }
 
   return (
-    <p className="text-[15px] leading-8 text-zinc-100">
+    <p className="text-[15px] leading-8 text-fg">
       {segments.map((seg, i) => {
         if (seg.type === "unchanged") return <Spoken key={i} text={seg.original} at={ids[i]} />;
         const isOpen = open?.index === i;
@@ -122,14 +122,14 @@ export function DiffTranscript({ segments, teacherId, messageId, timed, audioKey
                 setOpen((o) => (o?.index === i ? null : { index: i, el }));
               }
             }}
-            className={`mr-1 inline-flex cursor-pointer flex-wrap items-baseline gap-1 rounded-md outline-none transition focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+            className={`mr-1 inline-flex cursor-pointer flex-wrap items-baseline gap-1 rounded-md outline-none transition focus-visible:ring-2 focus-visible:ring-accent ${
               isOpen ? "bg-white/5" : ""
             }`}
           >
             {seg.type === "insertion" ? (
-              <span className="text-rose-400/60 line-through opacity-50">{tr("diff.missing")}</span>
+              <span className="text-error/60 line-through opacity-50">{tr("diff.missing")}</span>
             ) : (
-              <span className="text-rose-400/80 line-through opacity-50">
+              <span className="text-error/80 line-through opacity-50">
                 {words(seg.original).map((w, j) => (
                   <span key={j} data-word data-w={ids[i][j]}>
                     {j > 0 ? " " : ""}
@@ -140,7 +140,7 @@ export function DiffTranscript({ segments, teacherId, messageId, timed, audioKey
             )}
             {/* Fillers ("um") have nothing to replace them: just the strikethrough. */}
             {seg.corrected && (
-              <span data-word className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-400">
+              <span data-word className="rounded bg-correct/10 px-1.5 py-0.5 font-medium text-correct">
                 {seg.corrected}
               </span>
             )}

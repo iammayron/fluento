@@ -1,12 +1,11 @@
 "use client";
-import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { motion } from "framer-motion";
+import { useMemo } from "react";
 import type { TeacherId } from "@/config/teachers";
 import { getTtsSource } from "@/lib/ttsClient";
 import { myVoiceClip } from "@/lib/myVoice";
 import type { DiffSegment, WordTiming } from "@/lib/types";
 import { PlayButton } from "@/components/atoms/PlayButton";
+import { Popover } from "@/components/molecules/Popover";
 import { useT, type Key } from "@/i18n";
 
 /** Keyed by the model's (Portuguese) category; the label is shown through `category.<value>`. */
@@ -33,33 +32,14 @@ const W = 300;
 
 export function CorrectionPopover({ segment, anchor, teacherId, audioId, mine, onEnter, onLeave }: Props) {
   const t = useT();
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const r = anchor.getBoundingClientRect();
-    const h = ref.current?.offsetHeight ?? 180;
-    const left = Math.max(8, Math.min(window.innerWidth - W - 8, r.left + r.width / 2 - W / 2));
-    const below = r.bottom + 8;
-    const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 8) : below;
-    setPos({ left, top });
-  }, [anchor]);
+  // Measured once per anchor: Popover re-places whenever the rect object changes.
+  const rect = useMemo(() => anchor.getBoundingClientRect(), [anchor]);
 
   const phrase = segment.corrected || segment.original;
 
-  return createPortal(
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 4, scale: 0.97 }}
-      animate={{ opacity: pos ? 1 : 0, y: 0, scale: 1 }}
-      transition={{ duration: 0.14 }}
-      onMouseEnter={onEnter}
-      onMouseLeave={onLeave}
-      style={{ position: "fixed", left: pos?.left ?? 0, top: pos?.top ?? 0, width: W, zIndex: 60 }}
-      className="rounded-xl border border-line bg-elevated p-3.5 shadow-2xl shadow-black/60"
-      role="dialog"
-    >
-      <span className={`mb-2.5 inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${CAT_STYLE[segment.error_category] ?? "bg-zinc-500/15 text-zinc-300"}`}>
+  return (
+    <Popover anchor={rect} width={W} onMouseEnter={onEnter} onMouseLeave={onLeave}>
+      <span className={`mb-2.5 inline-block rounded-md px-2 py-0.5 text-2xs font-semibold ${CAT_STYLE[segment.error_category] ?? "bg-fg-faint/15 text-fg-muted"}`}>
         {segment.error_category in CAT_STYLE ? t(`category.${segment.error_category}` as Key) : segment.error_category}
       </span>
 
@@ -80,7 +60,7 @@ export function CorrectionPopover({ segment, anchor, teacherId, audioId, mine, o
           ) : (
             <span className="w-7 shrink-0" aria-hidden />
           )}
-          <span className="text-rose-400/70 line-through">{segment.original || t("correction.missing")}</span>
+          <span className="text-error/70 line-through">{segment.original || t("correction.missing")}</span>
         </div>
         <div className="flex items-center gap-2">
           {segment.corrected ? (
@@ -88,12 +68,11 @@ export function CorrectionPopover({ segment, anchor, teacherId, audioId, mine, o
           ) : (
             <span className="w-7 shrink-0" aria-hidden />
           )}
-          <span className="font-medium text-emerald-400">{segment.corrected || t("correction.remove")}</span>
+          <span className="font-medium text-correct">{segment.corrected || t("correction.remove")}</span>
         </div>
       </div>
 
-      <p className="text-[13px] leading-relaxed text-zinc-300">{segment.explanation_pt}</p>
-    </motion.div>,
-    document.body,
+      <p className="text-[13px] leading-relaxed text-fg-muted">{segment.explanation_pt}</p>
+    </Popover>
   );
 }
