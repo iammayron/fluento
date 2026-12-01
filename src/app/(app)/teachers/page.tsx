@@ -37,7 +37,7 @@ export default function TeachersPage() {
 
   return (
     <PageShell
-      backHref="/"
+      backHref="/app"
       backLabel={tr("teachers.back")}
       title={tr("sidebar.teachers")}
       actions={

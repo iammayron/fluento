@@ -37,3 +37,11 @@ export function withErrors<A extends unknown[]>(tag: string, message: string, ha
     }
   };
 }
+
+/** The signed-in user's id, or a 401 response to return as-is. Every per-user route starts with this. */
+export async function requireUser(): Promise<{ userId: string } | Response> {
+  // Lazy import keeps auth (and the DB pool) out of routes that never call this, and out of unit tests.
+  const { auth } = await import("@/lib/auth");
+  const id = (await auth())?.user?.id;
+  return id ? { userId: id } : fail("Faça login para continuar.", 401);
+}
