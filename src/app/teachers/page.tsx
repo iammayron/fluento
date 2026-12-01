@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { buttonClass } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { TeacherRow } from "@/components/molecules/TeacherRow";
@@ -9,9 +10,6 @@ import { PageShell } from "@/components/templates/PageShell";
 import { deleteTeacher, loadTeachers } from "@/lib/teachersClient";
 import { useChat } from "@/store/chat";
 import { useT } from "@/i18n";
-
-// Links styled like Button sm (variant ai / primary): the Button atom renders a <button>, not a link.
-const linkBtn = "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition";
 
 export default function TeachersPage() {
   const tr = useT();
@@ -44,10 +42,10 @@ export default function TeachersPage() {
       title={tr("sidebar.teachers")}
       actions={
         <>
-          <Link href="/teachers/new?ai=1" className={`${linkBtn} border border-accent/50 bg-accent/10 text-accent-fg hover:bg-accent/20`}>
+          <Link href="/teachers/new?ai=1" className={buttonClass({ variant: "ai", size: "sm" })}>
             <Sparkles className="h-4 w-4" /> {tr("editor.createAi")}
           </Link>
-          <Link href="/teachers/new" className={`${linkBtn} bg-accent text-white hover:bg-accent-hover`}>
+          <Link href="/teachers/new" className={buttonClass({ size: "sm" })}>
             <Plus className="h-4 w-4" /> {tr("editor.new")}
           </Link>
         </>

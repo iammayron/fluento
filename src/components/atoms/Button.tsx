@@ -18,19 +18,18 @@ export type ButtonProps = ComponentProps<"button"> & {
   pill?: boolean;
 };
 
-/** Text button. `className` adds classes; it can't override these (no tailwind-merge). */
-export function Button({ variant = "primary", size = "md", pill, type = "button", className, ...props }: ButtonProps) {
-  return (
-    <button
-      type={type}
-      className={cn(
-        "inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50",
-        pill ? "rounded-full" : "rounded-lg",
-        VARIANT[variant],
-        SIZE[size],
-        className,
-      )}
-      {...props}
-    />
+type Look = Pick<ButtonProps, "variant" | "size" | "pill">;
+
+/** Button classes, for elements that must look like a Button but aren't one (e.g. a Next `<Link>`). */
+export const buttonClass = ({ variant = "primary", size = "md", pill }: Look = {}) =>
+  cn(
+    "inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50",
+    pill ? "rounded-full" : "rounded-lg",
+    VARIANT[variant],
+    SIZE[size],
   );
+
+/** Text button. `className` adds classes; it can't override these (no tailwind-merge). */
+export function Button({ variant, size, pill, type = "button", className, ...props }: ButtonProps) {
+  return <button type={type} className={cn(buttonClass({ variant, size, pill }), className)} {...props} />;
 }
