@@ -24,8 +24,6 @@ export default function Home() {
     void (async () => {
       await loadTeachers();
       const st = useChat.getState();
-      // Kokoro only for now: Cloud is "coming soon" (also migrates the old "browser" provider).
-      if (st.ttsProvider !== "kokoro") st.setTtsProvider("kokoro");
       // The saved teacher may have been deleted.
       if (!st.teachers.some((t) => t.id === st.activeTeacher)) useChat.setState({ activeTeacher: st.teachers[0].id });
       // First visit: the placement test sets the level; the conversation starts after it.

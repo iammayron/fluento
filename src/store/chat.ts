@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { DEFAULT_TEACHER, DEFAULT_TEACHERS, type Level, type Teacher, type TeacherId, type TtsProvider } from "@/config/teachers";
+import { DEFAULT_TEACHER, DEFAULT_TEACHERS, type Level, type Teacher, type TeacherId } from "@/config/teachers";
 import type { PlacementResult } from "@/config/placement";
 import type { DiffSegment, KokoroStatus, WordTiming } from "@/lib/types";
 // Circular (i18n reads this store), but `t` is only called inside the rehydrate callback, after both modules load.
@@ -77,7 +77,6 @@ interface ChatState {
   playbackRate: number;
   setPlaybackRate: (r: number) => void;
   showTranslations: boolean;
-  ttsProvider: TtsProvider;
   kokoro: KokoroStatus | null; // null until the first server check
   sidebarOpen: boolean;
   /** Every conversation, newest activity last; the active one is shown in the chat. */
@@ -92,7 +91,6 @@ interface ChatState {
   setLevel: (l: Level) => void;
   setAutoPlay: (v: boolean) => void;
   setShowTranslations: (v: boolean) => void;
-  setTtsProvider: (p: TtsProvider) => void;
   setKokoro: (v: KokoroStatus) => void;
   setSidebarOpen: (v: boolean) => void;
   addMessage: (sessionId: string, m: Message) => void;
@@ -120,7 +118,6 @@ export const useChat = create<ChatState>()(
       playbackRate: 1,
       setPlaybackRate: (r) => set({ playbackRate: Math.min(2, Math.max(0.25, Math.round(r * 100) / 100)) }),
       showTranslations: false,
-      ttsProvider: "kokoro",
       kokoro: null,
       sidebarOpen: false,
       sessions: [],
@@ -150,7 +147,6 @@ export const useChat = create<ChatState>()(
       setLevel: (level) => set({ level }),
       setAutoPlay: (autoPlay) => set({ autoPlay }),
       setShowTranslations: (showTranslations) => set({ showTranslations }),
-      setTtsProvider: (ttsProvider) => set({ ttsProvider }),
       setKokoro: (kokoro) => set({ kokoro }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
       addMessage: (sessionId, m) =>
@@ -177,7 +173,6 @@ export const useChat = create<ChatState>()(
         micId: s.micId,
         speakerId: s.speakerId,
         showTranslations: s.showTranslations,
-        ttsProvider: s.ttsProvider,
         // Newest 100 conversations. A greeting nobody answered is only kept while it's the open one,
         // so clicking "Nova conversa" a few times doesn't fill the history with empty chats.
         sessions: [...s.sessions]

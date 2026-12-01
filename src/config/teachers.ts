@@ -17,12 +17,8 @@ export interface Teacher {
   backstory: string;
   /** Persona instructions injected into Gemini's system prompt */
   personality: string;
-  voice: {
-    languageCode: string;
-    name: string; // Neural2 voice id
-    speakingRate: number;
-    pitch: number;
-  };
+  /** Browser speech fallback language (en-US, en-GB…). */
+  voice: { languageCode: string };
   /** Local voice picks: browser speech (preferred OS voice names, best first) and Kokoro voice id */
   localVoice: { preferred: string[]; kokoro: string };
   /** Literal Tailwind classes (must be literal so Tailwind can see them) */
@@ -36,7 +32,6 @@ export interface Teacher {
 const SEED = seedTeachers as Teacher[];
 
 export const DEFAULT_TEACHERS: Teacher[] = SEED;
-export type TtsProvider = "kokoro" | "cloud";
 
 export const DEFAULT_TEACHER: TeacherId = "mayron";
 
@@ -87,8 +82,8 @@ export const COUNTRIES = [
   { value: "Philippines", label: "Filipinas" },
 ] as const;
 
-/** Google Cloud TTS language codes offered in the editor. */
-export const CLOUD_LANGS = ["en-US", "en-GB", "en-AU", "en-IN"] as const;
+/** Language codes for the browser speech fallback. */
+const SPEECH_LANGS = ["en-US", "en-GB", "en-AU", "en-IN"] as const;
 
 /** Avatar color presets. Full literal class names so Tailwind generates them. */
 export const TEACHER_COLORS = [
@@ -114,14 +109,12 @@ export function blankTeacher(): Teacher {
     tagline: "",
     backstory: "",
     personality: "",
-    voice: { languageCode: "en-US", name: "en-US-Neural2-F", speakingRate: 1, pitch: 0 },
+    voice: { languageCode: "en-US" },
     localVoice: { preferred: [], kokoro: "af_heart" },
     avatarGradient: TEACHER_COLORS[0].gradient,
     accentText: TEACHER_COLORS[0].text,
   };
 }
-
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /** Validates editor input (from the client or a request body). Returns the clean teacher or an error as an i18n key (see src/i18n/pt.ts; no import here, this also runs on the server). */
 export function validateTeacher(input: unknown, id: string): Teacher | string {
@@ -137,12 +130,7 @@ export function validateTeacher(input: unknown, id: string): Teacher | string {
     tagline: s(o.tagline, 80),
     backstory: s(o.backstory, 800),
     personality: s(o.personality, 2000),
-    voice: {
-      languageCode: CLOUD_LANGS.find((l) => l === o.voice?.languageCode) ?? "en-US",
-      name: s(o.voice?.name, 60) || "en-US-Neural2-F",
-      speakingRate: clamp(Number(o.voice?.speakingRate) || 1, 0.7, 1.3),
-      pitch: clamp(Number(o.voice?.pitch) || 0, -10, 10),
-    },
+    voice: { languageCode: SPEECH_LANGS.find((l) => l === o.voice?.languageCode) ?? "en-US" },
     localVoice: {
       preferred: Array.isArray(o.localVoice?.preferred) ? o.localVoice.preferred.filter((v: unknown) => typeof v === "string").slice(0, 8) : [],
       kokoro: KOKORO_VOICES.find((v) => v === o.localVoice?.kokoro) ?? "af_heart",
